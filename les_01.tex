@@ -1,0 +1,3324 @@
+\lesson{17-26}{di 01 okt 2019 10:33}{}
+
+\setcounter{chapter}{0}
+\chapter{CNNs and RNNS}
+
+\section{Backpropagation and Deep Learning}
+\textbf{Convolutional neural networks} and \textbf{recurrent neural networks} are simply fancy computation 
+graphs 
+
+\section{2D Convolution}
+\begin{itemize}
+    \item Pick matrix F of weights (called kernal or convolution matrix)
+    \item slide over the image and compute inner product
+\end{itemize}
+
+\begin{eg}
+    We have a $4 \times 4$ input image and a $2 \times 2$ kernel:
+    \begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.8cm, minimum height=0.8cm, draw, font=\small},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20}
+]
+
+% Input Image
+\node[above] at (1.5, 2.5) {\textbf{Input Image}};
+\foreach \i in {0,1,2,3} {
+    \foreach \j in {0,1,2,3} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*4 + \j)}
+        \node[cell] at (\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+% Kernel
+\node[above] at (6, 2.5) {\textbf{Kernel}};
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*2 + \j)}
+        \node[cell, kernel] at (5.5+\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Step-by-Step Convolution}
+
+\subsubsection*{Position 1: Top-Left}
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.8cm, minimum height=0.8cm, draw, font=\small},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20}
+]
+
+% Input with highlight
+\foreach \i in {0,1,2,3} {
+    \foreach \j in {0,1,2,3} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*4 + \j)}
+        \ifnum\i<2
+            \ifnum\j<2
+                \node[cell, highlight] at (\j*0.9, -\i*0.9) {\val};
+            \else
+                \node[cell] at (\j*0.9, -\i*0.9) {\val};
+            \fi
+        \else
+            \node[cell] at (\j*0.9, -\i*0.9) {\val};
+        \fi
+    }
+}
+
+% Kernel
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*2 + \j)}
+        \node[cell, kernel] at (4.5+\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+% Arrow
+\node at (3.5, -0.5) {$*$};
+
+% Computation
+\node[right, align=left] at (6.5, -0.5) {
+    $= 1 \cdot 1 + 2 \cdot 2 + 5 \cdot 3 + 6 \cdot 4$ \\
+    $= 1 + 4 + 15 + 24$ \\
+    $= \boxed{44}$
+};
+
+\end{tikzpicture}
+\end{center}
+
+\subsubsection*{Position 2: Top-Middle}
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.8cm, minimum height=0.8cm, draw, font=\small},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20}
+]
+
+% Input with highlight
+\foreach \i in {0,1,2,3} {
+    \foreach \j in {0,1,2,3} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*4 + \j)}
+        \ifnum\i<2
+            \ifnum\j>0
+                \ifnum\j<3
+                    \node[cell, highlight] at (\j*0.9, -\i*0.9) {\val};
+                \else
+                    \node[cell] at (\j*0.9, -\i*0.9) {\val};
+                \fi
+            \else
+                \node[cell] at (\j*0.9, -\i*0.9) {\val};
+            \fi
+        \else
+            \node[cell] at (\j*0.9, -\i*0.9) {\val};
+        \fi
+    }
+}
+
+% Kernel
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*2 + \j)}
+        \node[cell, kernel] at (4.5+\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+% Arrow
+\node at (3.5, -0.5) {$*$};
+
+% Computation
+\node[right, align=left] at (6.5, -0.5) {
+    $= 2 \cdot 1 + 3 \cdot 2 + 6 \cdot 3 + 7 \cdot 4$ \\
+    $= 2 + 6 + 18 + 28$ \\
+    $= \boxed{54}$
+};
+
+\end{tikzpicture}
+\end{center}
+
+\subsubsection*{Position 3: Top-Right}
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.8cm, minimum height=0.8cm, draw, font=\small},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20}
+]
+
+% Input with highlight
+\foreach \i in {0,1,2,3} {
+    \foreach \j in {0,1,2,3} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*4 + \j)}
+        \ifnum\i<2
+            \ifnum\j>1
+                \node[cell, highlight] at (\j*0.9, -\i*0.9) {\val};
+            \else
+                \node[cell] at (\j*0.9, -\i*0.9) {\val};
+            \fi
+        \else
+            \node[cell] at (\j*0.9, -\i*0.9) {\val};
+        \fi
+    }
+}
+
+% Kernel
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*2 + \j)}
+        \node[cell, kernel] at (4.5+\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+% Arrow
+\node at (3.5, -0.5) {$*$};
+
+% Computation
+\node[right, align=left] at (6.5, -0.5) {
+    $= 3 \cdot 1 + 4 \cdot 2 + 7 \cdot 3 + 8 \cdot 4$ \\
+    $= 3 + 8 + 21 + 32$ \\
+    $= \boxed{64}$
+};
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Complete Output Feature Map}
+
+After sliding the kernel across all valid positions, we get a $3 \times 3$ output:
+
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=1cm, minimum height=1cm, draw, font=\small},
+    result/.style={fill=green!20}
+]
+
+\node[above] at (1, 2) {\textbf{Output Feature Map}};
+\foreach \i in {0,1,2} {
+    \foreach \j in {0,1,2} {
+        \pgfmathtruncatemacro{\row}{\i}
+        \pgfmathtruncatemacro{\col}{\j}
+        \pgfmathtruncatemacro{\val}{44 + \col*10 + \row*40}
+        \node[cell, result] at (\j, -\i) {\val};
+    }
+}
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{General Formula}
+
+For a convolution operation:
+\begin{itemize}
+    \item Input size: $n \times n$
+    \item Kernel size: $k \times k$
+    \item Stride: $s$
+    \item Padding: $p$
+\end{itemize}
+
+Output size: $\left\lfloor \frac{n + 2p - k}{s} + 1 \right\rfloor$
+
+In our example: $\left\lfloor \frac{4 + 0 - 2}{1} + 1 \right\rfloor = 3$
+\end{eg}
+
+\subsection{Padding}
+
+In the previous example, we used \emph{no padding}, so the filter could only slide over
+positions where it was fully inside the image. In general, we often add a \textbf{border}
+of extra pixels around the input before applying the convolution. This is called
+\textbf{padding}.
+
+\begin{itemize}
+    \item \textbf{Zero padding:} Add rows/columns of zeros around the input.
+    \item \textbf{Reflect / replicate padding:} Copy or reflect the boundary pixels
+          (less common in basic deep learning libraries, but used in signal processing).
+\end{itemize}
+
+Padding is usually described by a single integer $p$ (for 2D: $p$ extra pixels on each
+side). For an $n \times n$ input, padding by $p$ turns it into an $(n + 2p) \times (n + 2p)$
+image before applying the kernel.
+
+\paragraph{Why we use padding.}
+\begin{itemize}
+    \item \textbf{Control output size.} With stride $s$, kernel size $k$, and padding $p$,
+          the output spatial size is
+          \[
+            \left\lfloor \frac{n + 2p - k}{s} + 1 \right\rfloor.
+          \]
+          Choosing $p$ appropriately can keep the output size close to the input size.
+    \item \textbf{Preserve information at the borders.} Without padding, pixels near
+          the edge of the image are used in fewer convolution windows than pixels
+          in the middle.
+    \item \textbf{Deeper networks.} Repeated convolutions without padding quickly shrink
+          the spatial dimension; padding helps avoid this.
+\end{itemize}
+
+Two common special cases:
+\begin{itemize}
+    \item \textbf{Valid convolution} (no padding): $p = 0$. The kernel only visits locations
+          where it is fully inside the original image.
+    \item \textbf{“Same” convolution}: choose $p$ so that the output has the same spatial
+          size as the input (when $s = 1$ and $k$ is odd, this is achieved by
+          $p = \frac{k - 1}{2}$).
+\end{itemize}
+
+\begin{eg}[Padding example]
+Consider again a $4 \times 4$ input and a $2 \times 2$ kernel, but now with zero padding
+$p = 1$ and stride $s = 1$. The effective input size becomes
+\[
+    (4 + 2p) \times (4 + 2p) = 6 \times 6.
+\]
+The output size is
+\[
+    \left\lfloor \frac{4 + 2\cdot 1 - 2}{1} + 1 \right\rfloor
+    =
+    \left\lfloor 4 + 1 \right\rfloor
+    = 5,
+\]
+so the output feature map is $5 \times 5$ instead of $3 \times 3$.
+\end{eg}
+
+
+\begin{eg}[Padding example with zero padding]
+Consider the same $4 \times 4$ input, but now we apply zero padding with $p = 1$.
+This produces a $6 \times 6$ padded input. We use the same $2 \times 2$ kernel as before.
+
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.8cm, minimum height=0.8cm, draw, font=\small},
+    pad/.style={fill=gray!10},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20}
+]
+
+% Padded Input (6x6)
+\node[above] at (2.25, 3.2) {\textbf{Padded Input (with $p=1$)}};
+\foreach \i in {0,...,5} {
+    \foreach \j in {0,...,5} {
+        % Border cells (padding)
+        \ifnum\i=0
+            \node[cell, pad] at (\j*0.9, -\i*0.9) {0};
+        \else\ifnum\i=5
+            \node[cell, pad] at (\j*0.9, -\i*0.9) {0};
+        \else\ifnum\j=0
+            \node[cell, pad] at (\j*0.9, -\i*0.9) {0};
+        \else\ifnum\j=5
+            \node[cell, pad] at (\j*0.9, -\i*0.9) {0};
+        \else
+            % Inner 4x4 region: original values 1..16
+            \pgfmathtruncatemacro{\val}{int(1 + (\i-1)*4 + (\j-1))}
+            \node[cell] at (\j*0.9, -\i*0.9) {\val};
+        \fi\fi\fi\fi
+    }
+}
+
+% Highlight the top-left convolution position (2x2 on padded grid)
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        % Overwrite those cells with highlight style
+        \ifnum\i=0
+            \ifnum\j=0
+                \node[cell, pad, highlight] at (\j*0.9, -\i*0.9) {0};
+            \else
+                \node[cell, pad, highlight] at (\j*0.9, -\i*0.9) {0};
+            \fi
+        \else
+            \ifnum\j=0
+                \node[cell, pad, highlight] at (\j*0.9, -\i*0.9) {0};
+            \else
+                % This is the (1,1) inner cell, which is value 1
+                \node[cell, highlight] at (\j*0.9, -\i*0.9) {1};
+            \fi
+        \fi
+    }
+}
+
+% Kernel (2x2)
+\node[above] at (7.5, 3.2) {\textbf{Kernel}};
+\foreach \i in {0,1} {
+    \foreach \j in {0,1} {
+        \pgfmathtruncatemacro{\val}{int(1 + \i*2 + \j)}
+        \node[cell, kernel] at (6.5+\j*0.9, -\i*0.9) {\val};
+    }
+}
+
+% Arrow
+\node at (5.3, -0.5) {$*$};
+
+% Computation
+\node[right, align=left] at (9.0, -0.5) {
+    Top-left position (on padded input):\\[2pt]
+    $= 0 \cdot 1 + 0 \cdot 2 + 0 \cdot 3 + 1 \cdot 4$ \\
+    $= 4$.
+};
+
+\end{tikzpicture}
+\end{center}
+
+Here, the kernel can slide over more positions thanks to the added zero border, so the
+output feature map becomes $5 \times 5$ instead of $3 \times 3$.
+\end{eg}
+
+\section{SGD for CNNs}
+
+We now put the convolution and non-linearities together into a small CNN and see how
+stochastic gradient descent (SGD) is used to train it.
+
+\subsection{Simple CNN Computation Graph with Dimensions}
+
+Given an input image $\mathbf{x}$, a gold label $\mathbf{y}^*$, and parameters
+$\theta = [\alpha, \beta, W]$, we define the forward computation
+\[
+  \begin{aligned}
+    \mathbf{z}^{(1)} &= \operatorname{conv}(\mathbf{x}, \alpha) \\
+    \mathbf{z}^{(2)} &= \operatorname{max\mbox{-}pool}(\mathbf{z}^{(1)}) \\
+    \mathbf{z}^{(3)} &= \operatorname{conv}(\mathbf{z}^{(2)}, \beta) \\
+    \mathbf{z}^{(4)} &= \operatorname{relu}(\mathbf{z}^{(3)}) \\
+    \mathbf{z}^{(5)} &= \operatorname{linear}(\mathbf{z}^{(4)}, W) \\
+    \mathbf{y}       &= \operatorname{softmax}(\mathbf{z}^{(5)}) \\
+    J                &= \ell(\mathbf{y}, \mathbf{y}^*) \, .
+  \end{aligned}
+\]
+
+Below is a “hand-drawn” dimensionality sketch for a toy CNN that takes a
+$28 \times 28 \times 1$ image and outputs a 10-way classification.
+
+\begin{center}
+\begin{tikzpicture}[
+    >=Stealth,
+    thick,
+    font=\footnotesize,
+    box/.style={draw, rounded corners=2pt,
+                minimum width=2.6cm, minimum height=0.8cm,
+                align=center},
+    ann/.style={font=\scriptsize, anchor=west}
+]
+
+% Input
+\node[box] (x) at (0,0) {$28 \times 28 \times 1$};
+\node[ann] at (-3.1,0) {$\mathbf{x}$};
+
+% z1
+\node[box] (z1) at (0,-1.3) {$24 \times 24 \times 8$};
+\node[ann] at (-3.1,-1.3) {$\mathbf{z}^{(1)}$};
+\node[ann] at (2.9,-1.3) {conv with $\alpha$};
+
+% z2
+\node[box] (z2) at (0,-2.6) {$12 \times 12 \times 8$};
+\node[ann] at (-3.1,-2.6) {$\mathbf{z}^{(2)}$};
+\node[ann] at (2.9,-2.6) {max-pool};
+
+% z3
+\node[box] (z3) at (0,-3.9) {$8 \times 8 \times 16$};
+\node[ann] at (-3.1,-3.9) {$\mathbf{z}^{(3)}$};
+\node[ann] at (2.9,-3.9) {conv with $\beta$};
+
+% z4
+\node[box] (z4) at (0,-5.2) {$8 \times 8 \times 16$};
+\node[ann] at (-3.1,-5.2) {$\mathbf{z}^{(4)}$};
+\node[ann] at (2.9,-5.2) {ReLU};
+
+% z4 flat
+\node[box] (z4f) at (0,-6.5) {$1024$};
+\node[ann] at (-3.1,-6.5) {$\mathbf{z}^{(4)}$ flat};
+
+% z5
+\node[box] (z5) at (0,-7.8) {$10$};
+\node[ann] at (-3.1,-7.8) {$\mathbf{z}^{(5)}$};
+\node[ann] at (2.9,-7.8) {linear $W$};
+
+% y
+\node at (0,-9.1) {$\mathbf{y} = \operatorname{softmax}(\mathbf{z}^{(5)})$};
+
+% arrows
+\draw[->] (x.south)  -- (z1.north);
+\draw[->] (z1.south) -- (z2.north);
+\draw[->] (z2.south) -- (z3.north);
+\draw[->] (z3.south) -- (z4.north);
+\draw[->] (z4.south) -- (z4f.north);
+\draw[->] (z4f.south) -- (z5.north);
+\draw[->] (z5.south) -- (0,-8.7);
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{Step-by-Step Through the CNN}
+
+We now illustrate each operation with small toy examples so we can draw the
+computation.
+
+\subsubsection*{Step 1: Convolution
+$\mathbf{z}^{(1)} = \mathrm{conv}(\mathbf{x}, \alpha)$}
+
+We use a $4 \times 4$ input and a $2 \times 2$ kernel (stride 1, no padding).
+Each output entry is the inner product between the kernel and a local patch.
+
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.7cm, minimum height=0.7cm, draw, font=\small},
+    highlight/.style={fill=blue!20},
+    kernel/.style={fill=red!20},
+    >=Stealth
+]
+
+% Input image 4x4
+\node[above] at (1.0, 2.0) {\textbf{Input} $\mathbf{x}$};
+\foreach \i in {0,...,3} {
+  \foreach \j in {0,...,3} {
+    \pgfmathtruncatemacro{\val}{1 + 4*\i + \j}
+    \ifnum\i<2
+      \ifnum\j<2
+        \node[cell, highlight] at (\j*0.8, -\i*0.8) {\val};
+      \else
+        \node[cell] at (\j*0.8, -\i*0.8) {\val};
+      \fi
+    \else
+      \node[cell] at (\j*0.8, -\i*0.8) {\val};
+    \fi
+  }
+}
+
+% Kernel 2x2
+\node[above] at (5.0, 2.0) {\textbf{Kernel} $\alpha$};
+\foreach \i in {0,1} {
+  \foreach \j in {0,1} {
+    \pgfmathtruncatemacro{\kval}{1 + 2*\i + \j}
+    \node[cell, kernel] at (4.5+\j*0.8, -\i*0.8) {\kval};
+  }
+}
+
+% Arrow to single output cell
+\draw[->] (3.2,-0.4) -- (4.1,-0.4);
+
+\node[cell, fill=green!20] at (7.5,-0.4) {44};
+\node[right] at (8.3,-0.4) {$1\cdot1 + 2\cdot2 + 5\cdot3 + 6\cdot4$};
+
+\end{tikzpicture}
+\end{center}
+
+Sliding the kernel over all valid $2\times 2$ patches produces a $3\times 3$
+feature map $\mathbf{z}^{(1)}$.
+
+\subsubsection*{Step 2: Max-pooling
+$\mathbf{z}^{(2)} = \mathrm{max\mbox{-}pool}(\mathbf{z}^{(1)})$}
+
+Now suppose $\mathbf{z}^{(1)}$ is a $4\times 4$ feature map. We apply $2\times 2$
+max-pooling with stride $2$. From each non-overlapping $2\times 2$ block we keep
+only the maximum.
+
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.7cm, minimum height=0.7cm, draw, font=\small},
+    block/.style={fill=blue!20},
+    outcell/.style={minimum width=0.7cm, minimum height=0.7cm, draw, fill=green!20},
+    >=Stealth
+]
+
+% 4x4 feature map z1 with some toy values
+\node[above] at (1.0, 1.8) {$\mathbf{z}^{(1)}$};
+
+% row 1
+\node[cell,block] at (0,0) {1};
+\node[cell,block] at (0.8,0) {3};
+\node[cell]       at (1.6,0) {2};
+\node[cell]       at (2.4,0) {4};
+
+% row 2
+\node[cell,block] at (0,-0.8) {5};
+\node[cell,block] at (0.8,-0.8) {1};
+\node[cell]       at (1.6,-0.8) {7};
+\node[cell]       at (2.4,-0.8) {0};
+
+% row 3
+\node[cell] at (0,-1.6) {2};
+\node[cell] at (0.8,-1.6) {9};
+\node[cell] at (1.6,-1.6) {3};
+\node[cell] at (2.4,-1.6) {6};
+
+% row 4
+\node[cell] at (0,-2.4) {4};
+\node[cell] at (0.8,-2.4) {8};
+\node[cell] at (1.6,-2.4) {1};
+\node[cell] at (2.4,-2.4) {5};
+
+% Arrow
+\draw[->] (3.2,-0.8) -- (4.1,-0.8);
+
+% 2x2 pooled output
+\node[above] at (5.6,1.2) {$\mathbf{z}^{(2)}$};
+\node[outcell] at (5.2,0.0) {5};
+\node[outcell] at (6.0,0.0) {7};
+\node[outcell] at (5.2,-0.8) {9};
+\node[outcell] at (6.0,-0.8) {6};
+
+\node[right] at (7.0,0.0) {$\max\{1,3,5,1\} = 5$};
+\node[right] at (7.0,-0.5) {$\max\{2,4,7,0\} = 7$};
+\node[right] at (7.0,-1.0) {$\max\{2,9,4,8\} = 9$};
+\node[right] at (7.0,-1.5) {$\max\{3,6,1,5\} = 6$};
+
+\end{tikzpicture}
+\end{center}
+
+So a $4\times 4$ map becomes a $2\times 2$ map.
+
+\subsubsection*{Step 3: Second convolution
+$\mathbf{z}^{(3)} = \mathrm{conv}(\mathbf{z}^{(2)}, \beta)$}
+
+The second convolution works exactly like the first one, but now the input is
+$\mathbf{z}^{(2)}$ (typically with multiple channels). Each filter in $\beta$
+slides over $\mathbf{z}^{(2)}$ and produces another feature map. Conceptually it
+is the same picture as Step~1, just on a smaller, multi-channel input.
+
+\subsubsection*{Step 4: ReLU nonlinearity
+$\mathbf{z}^{(4)} = \mathrm{relu}(\mathbf{z}^{(3)})$}
+
+ReLU is applied element-wise: $\mathrm{relu}(u) = \max\{0,u\}$. It keeps positive
+values and clips negatives to zero.
+
+\begin{center}
+\begin{tikzpicture}[
+    cell/.style={minimum width=0.7cm, minimum height=0.7cm, draw, font=\small},
+    negcell/.style={fill=red!20},
+    poscell/.style={fill=green!15},
+    >=Stealth
+]
+
+% Before ReLU
+\node[above] at (0.8,1.4) {Before ReLU};
+\node[cell,negcell] at (0,0) {$-2$};
+\node[cell,poscell] at (0.8,0) {$3$};
+\node[cell,poscell] at (0,-0.8) {$1$};
+\node[cell,negcell] at (0.8,-0.8) {$-4$};
+
+% Arrow
+\draw[->] (1.6,-0.4) -- (2.4,-0.4);
+
+% After ReLU
+\node[above] at (3.2,1.4) {After ReLU};
+\node[cell] at (3.2,0) {$0$};
+\node[cell] at (4.0,0) {$3$};
+\node[cell] at (3.2,-0.8) {$1$};
+\node[cell] at (4.0,-0.8) {$0$};
+
+\end{tikzpicture}
+\end{center}
+
+The shape of the tensor does not change; only the values do.
+
+\subsubsection*{Step 5: Linear layer
+$\mathbf{z}^{(5)} = \mathrm{linear}(\mathbf{z}^{(4)}, W)$}
+
+We flatten $\mathbf{z}^{(4)}$ into a single vector in $\mathbb{R}^d$ and apply a
+matrix $W$:
+\[
+  \mathbf{z}^{(5)} = W \mathbf{z}^{(4)} + \mathbf{b} \in \mathbb{R}^C,
+\]
+where $C$ is the number of classes.
+
+A tiny toy picture: a 4-dimensional vector mapped to 3 logits.
+
+\begin{center}
+\begin{tikzpicture}[
+    vec/.style={draw, minimum width=0.6cm, minimum height=0.6cm, font=\small},
+    >=Stealth
+]
+
+% input vector
+\node[vec] (x1) at (0,0.9) {$z_1$};
+\node[vec] (x2) at (0,0.3) {$z_2$};
+\node[vec] (x3) at (0,-0.3) {$z_3$};
+\node[vec] (x4) at (0,-0.9) {$z_4$};
+
+% output logits
+\node[vec] (y1) at (4,0.6) {$z^{(5)}_1$};
+\node[vec] (y2) at (4,0.0) {$z^{(5)}_2$};
+\node[vec] (y3) at (4,-0.6) {$z^{(5)}_3$};
+
+% arrows (dense layer)
+\draw[->] (x1.east) -- (y1.west);
+\draw[->] (x1.east) -- (y2.west);
+\draw[->] (x1.east) -- (y3.west);
+
+\draw[->] (x2.east) -- (y1.west);
+\draw[->] (x2.east) -- (y2.west);
+\draw[->] (x2.east) -- (y3.west);
+
+\draw[->] (x3.east) -- (y1.west);
+\draw[->] (x3.east) -- (y2.west);
+\draw[->] (x3.east) -- (y3.west);
+
+\draw[->] (x4.east) -- (y1.west);
+\draw[->] (x4.east) -- (y2.west);
+\draw[->] (x4.east) -- (y3.west);
+
+\node at (2,1.3) {$W$};
+
+\end{tikzpicture}
+\end{center}
+
+\subsubsection*{Step 6: Softmax and Loss}
+
+The logits $\mathbf{z}^{(5)}$ are turned into probabilities by softmax:
+\[
+  y_c = \frac{\exp(z^{(5)}_c)}{\sum_{c'} \exp(z^{(5)}_{c'})},
+\]
+and then we compare $\mathbf{y}$ with the gold label $\mathbf{y}^*$ using a loss
+(such as cross-entropy) $J = \ell(\mathbf{y}, \mathbf{y}^*)$.
+
+During training, backpropagation flows from $J$ backward through each of these
+steps, using the chain rule to compute gradients for the parameters
+$\alpha, \beta, W$.
+
+
+\section{Backpropagation and Derivatives}
+
+So far we have described how to \emph{compute} outputs of a neural network from
+inputs. Backpropagation tells us how to efficiently compute \emph{derivatives}
+of a loss $J$ with respect to all the parameters in the network, so that we can
+do gradient descent.
+
+\subsection{Why we care about derivatives}
+
+For a parameter $\theta$ (this could be a single weight, a bias, or a whole
+matrix), the derivative
+\[
+  \frac{\partial J}{\partial \theta}
+\]
+tells us how much $J$ goes up or down if we nudge $\theta$ a little bit. In
+gradient descent we update
+\[
+  \theta \leftarrow \theta - \eta \,\frac{\partial J}{\partial \theta},
+\]
+so we need these derivatives to know which direction to move.
+
+In deep networks, $J$ depends on $\theta$ \emph{indirectly} through many layers,
+so we cannot just differentiate “by inspection”. Backpropagation is a systematic
+way to apply the chain rule through the whole computation graph.
+
+\subsection{The chain rule: 1D intuition}
+
+Start with a very simple case:
+\[
+  x \;\xrightarrow{\;f\;}\; u = f(x)
+  \;\xrightarrow{\;g\;}\; y = g(u)
+\]
+and $J$ is a function of $y$. Then
+\[
+  \frac{dJ}{dx}
+  =
+  \frac{dJ}{dy} \cdot \frac{dy}{du} \cdot \frac{du}{dx}.
+\]
+
+Think of it like passing “blame” backwards:
+
+\begin{itemize}
+  \item $\frac{dJ}{dy}$: how sensitive $J$ is to changes in $y$.
+  \item $\frac{dy}{du}$: how sensitive $y$ is to changes in $u$.
+  \item $\frac{du}{dx}$: how sensitive $u$ is to changes in $x$.
+\end{itemize}
+
+Multiply them together and you get how sensitive $J$ is to $x$. Backpropagation
+is just this idea repeated many times on a big graph.
+
+\subsection{Computation graph view}
+
+We can see a neural network as a directed acyclic graph (DAG):
+
+\begin{itemize}
+  \item \textbf{Nodes} are intermediate values ($z^{(1)}$, $z^{(2)}$, $\dots$, $J$).
+  \item \textbf{Edges} show how one value is computed from others.
+\end{itemize}
+
+Backpropagation does two passes:
+
+\begin{enumerate}
+  \item \textbf{Forward pass}: compute all nodes from input to output, and
+        remember the intermediate values ($z^{(1)}, z^{(2)}, \dots$).
+  \item \textbf{Backward pass}: start from $\frac{\partial J}{\partial J} = 1$
+        and move backwards, using the chain rule at each operation to get
+        derivatives of earlier nodes.
+\end{enumerate}
+
+At each node $u$ we store a “gradient signal”
+\[
+  \delta_u \;\coloneqq\; \frac{\partial J}{\partial u}.
+\]
+Backpropagation is the process of computing all these $\delta_u$.
+
+\subsection{Backprop in a single neuron}
+
+Consider a simple neuron:
+\[
+  \begin{aligned}
+    a &= w^\top x + b \\
+    y &= \sigma(a) \\
+    J &= \ell(y, y^*).
+  \end{aligned}
+\]
+
+We want $\dfrac{\partial J}{\partial w}$, $\dfrac{\partial J}{\partial b}$,
+and $\dfrac{\partial J}{\partial x}$.
+
+\paragraph{Step 1: gradient at the output.}
+From the loss we can get
+\[
+  \delta_y \;=\; \frac{\partial J}{\partial y}.
+\]
+
+\paragraph{Step 2: go through the nonlinearity.}
+Using the chain rule,
+\[
+  \delta_a \;=\; \frac{\partial J}{\partial a}
+  \;=\;
+  \frac{\partial J}{\partial y} \cdot \frac{\partial y}{\partial a}
+  \;=\;
+  \delta_y \cdot \sigma'(a).
+\]
+
+\paragraph{Step 3: go through the linear part.}
+Since $a = w^\top x + b$,
+\[
+  \frac{\partial a}{\partial w} = x,
+  \quad
+  \frac{\partial a}{\partial b} = 1,
+  \quad
+  \frac{\partial a}{\partial x} = w.
+\]
+Apply chain rule again:
+\[
+  \frac{\partial J}{\partial w}
+  = \delta_a \cdot \frac{\partial a}{\partial w}
+  = \delta_a \, x,
+\]
+\[
+  \frac{\partial J}{\partial b}
+  = \delta_a \cdot \frac{\partial a}{\partial b}
+  = \delta_a,
+\]
+\[
+  \frac{\partial J}{\partial x}
+  = \delta_a \cdot \frac{\partial a}{\partial x}
+  = \delta_a \, w.
+\]
+
+Intuitively:
+
+\begin{itemize}
+  \item $\delta_a$ is “how bad $a$ was” (its contribution to the loss).
+  \item $\frac{\partial J}{\partial w}$ scales that by the input $x$ (if $x$ is
+        large, changing $w$ matters more).
+  \item $\frac{\partial J}{\partial x}$ scales by the weight $w$ (if $w$ is large,
+        changing $x$ matters more).
+\end{itemize}
+
+\subsection{Layer-by-layer backprop (vector form)}
+
+For a fully connected layer
+\[
+  a = W x + b,
+  \qquad
+  h = \phi(a),
+\]
+where $W$ is a matrix, $x$ and $a$ and $h$ are vectors, and $\phi$ is applied
+element-wise.
+
+Suppose in the backward pass we already know
+\[
+  \delta_h = \frac{\partial J}{\partial h}.
+\]
+
+\paragraph{1. Through the nonlinearity}
+\[
+  \delta_a = \frac{\partial J}{\partial a}
+  =
+  \delta_h \odot \phi'(a),
+\]
+where $\odot$ is element-wise multiplication.
+
+\paragraph{2. Through the linear map}
+Using the same idea as the single neuron, but in matrix form:
+\[
+  \frac{\partial J}{\partial W} = \delta_a \, x^\top,
+  \qquad
+  \frac{\partial J}{\partial b} = \delta_a,
+  \qquad
+  \frac{\partial J}{\partial x} = W^\top \delta_a.
+\]
+
+So the backward step for a whole layer is:
+
+\begin{enumerate}
+  \item Compute $\delta_a = \delta_h \odot \phi'(a)$.
+  \item Accumulate parameter gradients:
+        $\displaystyle \frac{\partial J}{\partial W} = \delta_a x^\top$ and
+        $\displaystyle \frac{\partial J}{\partial b} = \delta_a$.
+  \item Pass gradient to the previous layer:
+        $\displaystyle \delta_x = W^\top \delta_a$.
+\end{enumerate}
+
+\subsection{Backprop through CNN and RNN layers (intuition)}
+
+\paragraph{CNNs.} For a convolution, the forward pass is just a lot of
+multiplications and additions between local patches and kernel weights. In the
+backward pass:
+
+\begin{itemize}
+  \item $\dfrac{\partial J}{\partial \text{output feature map}}$ is like $\delta_h$.
+  \item $\dfrac{\partial J}{\partial \text{kernel}}$ is computed by “correlating”
+        the input with these output gradients.
+  \item $\dfrac{\partial J}{\partial \text{input}}$ is computed by sliding the
+        flipped kernel over the gradients.
+\end{itemize}
+
+The pattern is exactly the same as the dense layer:
+\[
+  \text{grad w.r.t.\ weights} = \text{(backprop signal)} \otimes \text{(inputs)},
+\]
+just with convolutions instead of matrix multiplications.
+
+\paragraph{RNNs.} An RNN reuses the same parameters $W$ at each time step:
+\[
+  h_t = f(W_{xh} x_t + W_{hh} h_{t-1} + b),
+\]
+so the computation graph is a chain over time. Backpropagation through time
+(BPTT) is simply backpropagation on this unrolled graph:
+
+\begin{itemize}
+  \item You accumulate $\dfrac{\partial J}{\partial W}$ by summing contributions
+        from all time steps.
+  \item The gradient at $h_t$ depends on both the loss at time $t$ and the
+        effect of $h_t$ on future hidden states $h_{t+1}, h_{t+2}, \dots$.
+\end{itemize}
+
+Conceptually, it is the same chain rule story; only the graph is “long and thin”
+along the time dimension.
+
+\subsection{Big picture}
+
+\begin{itemize}
+  \item Backpropagation is just the chain rule applied systematically on a
+        computation graph.
+  \item Each node does a simple local job:
+        \[
+          \text{incoming gradient} \;\times\;
+          \text{local derivative}.
+        \]
+  \item Layers do not need to know the whole network: they only need
+        \emph{their} inputs, \emph{their} outputs, and the gradient flowing in.
+  \item CNNs and RNNs use exactly the same idea; only the shapes and operations
+        (convolution, recurrence) change.
+\end{itemize}
+
+Once we have all these derivatives, we can plug them into SGD or other
+optimization methods to actually train the network.
+
+\section{Word Embeddings}
+
+So far we have mostly talked about images. For text, the basic objects are
+\emph{words}, which start life as discrete symbols: \texttt{"cat"}, \texttt{"dog"},
+\texttt{"pizza"}, etc. Neural networks cannot work directly on strings, so we need
+to turn each word into a vector of numbers.
+
+\subsection{From one-hot to dense vectors}
+
+A very simple way to represent a word is a \textbf{one-hot vector}.
+
+Suppose our vocabulary is
+\[
+  V = \{\texttt{cat}, \texttt{dog}, \texttt{pizza}, \texttt{robot}\}
+\]
+of size $|V| = 4$. We can assign each word an index:
+\[
+  \texttt{cat} \mapsto 1,\quad
+  \texttt{dog} \mapsto 2,\quad
+  \texttt{pizza} \mapsto 3,\quad
+  \texttt{robot} \mapsto 4.
+\]
+
+Then each word is a 4-dimensional vector with a single 1:
+
+\[
+  \texttt{cat}   \;\rightarrow\; [1, 0, 0, 0]^\top,\qquad
+  \texttt{dog}   \;\rightarrow\; [0, 1, 0, 0]^\top,
+\]
+\[
+  \texttt{pizza} \;\rightarrow\; [0, 0, 1, 0]^\top,\qquad
+  \texttt{robot} \;\rightarrow\; [0, 0, 0, 1]^\top.
+\]
+
+Problems with one-hot:
+
+\begin{itemize}
+  \item Vectors are \textbf{huge and sparse}: for a realistic vocabulary
+        (e.g.\ $|V| = 50{,}000$), almost all entries are zero.
+  \item All words are \textbf{equally far apart}: the dot product between any two
+        different one-hot vectors is 0, so the model does not know that
+        \texttt{cat} and \texttt{dog} are more similar than \texttt{cat} and
+        \texttt{pizza}.
+\end{itemize}
+
+We want a representation where similar words have similar vectors.
+
+\subsection{Idea: learn a low-dimensional embedding space}
+
+A \textbf{word embedding} is a dense, low-dimensional vector for each word, for
+example in $\mathbb{R}^{d}$ where $d$ is something like 50, 100, 300, etc.
+
+Conceptually:
+
+\begin{itemize}
+  \item Each word $w \in V$ is mapped to a vector
+        $e(w) \in \mathbb{R}^d$.
+  \item These vectors live in a shared space where distances and directions
+        carry meaning.
+  \item Words that appear in similar contexts (e.g.\ \texttt{cat}, \texttt{dog})
+        are encouraged to have similar embeddings.
+\end{itemize}
+
+In practice we store all embeddings in a matrix
+\[
+  E \in \mathbb{R}^{|V| \times d},
+\]
+where row $i$ (often written $E_{i,:}$) is the embedding of the $i$-th word in
+the vocabulary. Then “looking up” a word is just selecting a row of $E$.
+
+\subsection{Embedding matrix as a lookup table}
+
+Let $w$ be a word with index $i$. There are two equivalent views:
+
+\begin{itemize}
+  \item \textbf{Lookup view:} $e(w)$ is simply the $i$-th row of $E$.
+  \item \textbf{Linear algebra view:} if $x \in \mathbb{R}^{|V|}$ is the one-hot
+        vector for $w$, then
+        \[
+          e(w) = E^\top x \in \mathbb{R}^d.
+        \]
+        Only one row of $E$ is selected, because $x$ has a single 1.
+\end{itemize}
+
+The key point: the embedding matrix $E$ is just another set of learnable
+parameters, like weights in a linear layer.
+
+\subsection{How are word embeddings learned?}
+
+We rarely hand-design embeddings. Instead, we \textbf{train} them as part of a
+larger task:
+
+\begin{itemize}
+  \item \textbf{Language modeling:} predict the next word given previous words.
+  \item \textbf{Text classification:} classify a sentence into positive/negative,
+        topic categories, etc.
+  \item \textbf{Machine translation, question answering}, and so on.
+\end{itemize}
+
+During training:
+
+\begin{enumerate}
+  \item Inputs words are mapped to embeddings via the matrix $E$.
+  \item The rest of the network (RNN, CNN, Transformer, \dots) uses these
+        embeddings to produce a prediction.
+  \item We compute a loss $J$ comparing the prediction and the gold label.
+  \item Backpropagation computes $\dfrac{\partial J}{\partial E}$.
+  \item Gradient descent updates $E$ so that words that help the task get pulled
+        into better positions in the embedding space.
+\end{enumerate}
+
+Intuition: if \texttt{cat} and \texttt{dog} often appear in similar contexts and
+play similar roles in predicting the next word / the label, then the training
+signal will nudge their embeddings closer together. On the other hand, words
+that appear in very different contexts (like \texttt{cat} vs.\ \texttt{however})
+will get pushed apart.
+
+\subsection{Geometric intuition}
+
+Once trained, embeddings often show interesting geometric structure:
+
+\begin{itemize}
+  \item Similar words are near each other (small angle, large dot product).
+  \item Directions can encode relationships, e.g.
+        \[
+          e(\texttt{king}) - e(\texttt{man})
+          \approx
+          e(\texttt{queen}) - e(\texttt{woman}).
+        \]
+        This suggests that “gender” is roughly a direction in the space.
+\end{itemize}
+
+We usually cannot \emph{see} the full $d$-dimensional space, but we can project
+it down to 2D for visualization (e.g.\ with PCA or t-SNE) and observe clusters
+of related words.
+
+\subsection{Using embeddings in CNNs and RNNs for text}
+
+For NLP models:
+
+\begin{itemize}
+  \item We first convert each token in the sequence
+        $(w_1, w_2, \dots, w_T)$ to its embedding
+        $(e(w_1), e(w_2), \dots, e(w_T))$.
+  \item These embeddings form a sequence of vectors that we feed into:
+        \begin{itemize}
+          \item a \textbf{CNN over time} (1D convolution over the sequence), or
+          \item an \textbf{RNN} (processing tokens one by one), or
+          \item a \textbf{Transformer} (self-attention over the whole sequence).
+        \end{itemize}
+  \item The rest of the network works entirely in this continuous vector space.
+\end{itemize}
+
+So word embeddings are the bridge from discrete symbols (words) to the continuous
+vector computations that neural networks are built from.
+
+
+\section{Recurrent Neural Networks (RNNs)}
+
+RNNs are neural networks for \emph{sequences}. Instead of processing one input
+vector in isolation, they read a sequence
+\[
+  \mathbf{x} = (x_1, x_2, \dots, x_T),
+\]
+and produce a sequence of hidden states
+$\mathbf{h} = (h_1, \dots, h_T)$ and (optionally) outputs
+$\mathbf{y} = (y_1, \dots, y_T)$.
+
+\subsection{Definition and dimensions}
+
+We fix three dimensions:
+
+\begin{itemize}
+  \item $I$ = input dimension (size of each $x_t$),
+  \item $J$ = hidden dimension (size of each $h_t$),
+  \item $K$ = output dimension (size of each $y_t$).
+\end{itemize}
+
+We use the same parameters \emph{at every time step}:
+
+\[
+  \begin{aligned}
+    W_{xh} &\in \mathbb{R}^{J \times I} &&\text{input-to-hidden weights},\\
+    W_{hh} &\in \mathbb{R}^{J \times J} &&\text{hidden-to-hidden weights},\\
+    b_h    &\in \mathbb{R}^{J}         &&\text{hidden bias},\\[0.25em]
+    W_{hy} &\in \mathbb{R}^{K \times J} &&\text{hidden-to-output weights},\\
+    b_y    &\in \mathbb{R}^{K}         &&\text{output bias}.
+  \end{aligned}
+\]
+
+We also choose a nonlinearity $\mathcal{H}$ (e.g.\ $\tanh$ or ReLU), and an
+initial hidden state $h_0 \in \mathbb{R}^J$ (often $h_0 = 0$).
+
+For each time step $t = 1, \dots, T$ the RNN updates:
+
+\[
+  \boxed{
+  \begin{aligned}
+    h_t &= \mathcal{H}\bigl(W_{xh} x_t + W_{hh} h_{t-1} + b_h\bigr),\\[0.2em]
+    y_t &= W_{hy} h_t + b_y.
+  \end{aligned}
+  }
+\]
+
+Intuition:
+
+\begin{itemize}
+  \item $W_{xh} x_t$ says: “what does the current input look like?”
+  \item $W_{hh} h_{t-1}$ says: “what did we remember from previous time steps?”
+  \item $b_h$ shifts the hidden units; $\mathcal{H}$ squashes them nonlinearly.
+  \item The hidden state $h_t$ is a compressed summary of $(x_1,\dots,x_t)$.
+  \item $y_t$ is whatever prediction we care about at time $t$ (e.g.\ next word,
+        tag, etc.).
+\end{itemize}
+
+Because the same matrices $(W_{xh}, W_{hh}, W_{hy})$ are reused at every step,
+the RNN can, in principle, generalize to sequences longer than those seen during
+training.
+
+\subsection{Unrolled RNN computation graph}
+
+We often draw an RNN “unrolled in time” to see how information flows:
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.8cm,
+    every node/.style={font=\small},
+    inpt/.style={draw, fill=green!20, rounded corners=2pt,
+                 minimum width=1.0cm, minimum height=0.6cm},
+    hidn/.style={draw, fill=orange!30, rounded corners=2pt,
+                 minimum width=1.0cm, minimum height=0.6cm},
+    outp/.style={draw, fill=blue!20, rounded corners=2pt,
+                 minimum width=1.0cm, minimum height=0.6cm},
+    >=stealth
+]
+
+% inputs x1..x5
+\node[inpt] (x1) at (0,0) {$x_1$};
+\node[inpt] (x2) at (2,0) {$x_2$};
+\node[inpt] (x3) at (4,0) {$x_3$};
+\node[inpt] (x4) at (6,0) {$x_4$};
+\node[inpt] (x5) at (8,0) {$x_5$};
+
+% hidden states h1..h5
+\node[hidn] (h1) at (0,1.5) {$h_1$};
+\node[hidn] (h2) at (2,1.5) {$h_2$};
+\node[hidn] (h3) at (4,1.5) {$h_3$};
+\node[hidn] (h4) at (6,1.5) {$h_4$};
+\node[hidn] (h5) at (8,1.5) {$h_5$};
+
+% outputs y1..y5
+\node[outp] (y1) at (0,3.0) {$y_1$};
+\node[outp] (y2) at (2,3.0) {$y_2$};
+\node[outp] (y3) at (4,3.0) {$y_3$};
+\node[outp] (y4) at (6,3.0) {$y_4$};
+\node[outp] (y5) at (8,3.0) {$y_5$};
+
+% h0
+\node[hidn] (h0) at (-2,1.5) {$h_0$};
+\node at (-2,2.3) {\scriptsize init};
+
+% arrows input -> hidden
+\draw[->] (x1) -- (h1);
+\draw[->] (x2) -- (h2);
+\draw[->] (x3) -- (h3);
+\draw[->] (x4) -- (h4);
+\draw[->] (x5) -- (h5);
+
+% arrows hidden -> hidden (recurrent)
+\draw[->] (h0) -- (h1);
+\draw[->] (h1) -- (h2);
+\draw[->] (h2) -- (h3);
+\draw[->] (h3) -- (h4);
+\draw[->] (h4) -- (h5);
+
+% arrows hidden -> output
+\draw[->] (h1) -- (y1);
+\draw[->] (h2) -- (y2);
+\draw[->] (h3) -- (y3);
+\draw[->] (h4) -- (y4);
+\draw[->] (h5) -- (y5);
+
+\end{tikzpicture}
+\end{center}
+
+Reading this picture from left to right:
+
+\begin{itemize}
+  \item At each time $t$, $x_t$ and $h_{t-1}$ are combined to produce $h_t$.
+  \item The hidden state $h_t$ then produces an output $y_t$.
+  \item The arrow from $h_t$ to $h_{t+1}$ carries information forward in time:
+        this is how the RNN “remembers” previous inputs.
+\end{itemize}
+
+\subsection{How backpropagation works in an RNN (intuition)}
+
+Training an RNN uses the same backpropagation ideas as before, but applied to
+this unrolled graph:
+
+\begin{itemize}
+  \item The loss $J$ usually sums over time steps,
+        e.g.\ $J = \sum_{t=1}^T \ell(y_t, y_t^*)$.
+  \item Gradients flow \emph{backward in time} from the last step $T$ to the
+        first step $1$; this is called \textbf{backpropagation through time}
+        (BPTT).
+  \item The same parameters $(W_{xh}, W_{hh}, W_{hy}, b_h, b_y)$ are used at
+        every time step, so their gradients add up contributions from all
+        positions in the sequence.
+\end{itemize}
+
+In summary, an RNN is just a repeated application of the same small network
+cell, sharing its weights across time, so that it can build up a representation
+of the entire sequence.
+
+
+\section{RNN Language Models}
+
+So far we have used RNNs as generic sequence models. A very important special
+case is a \textbf{language model}: a model that assigns probabilities to
+sentences.
+
+\subsection{Goal: a probability over sentences}
+
+Given a sequence of tokens
+\[
+  (w_1, w_2, \dots, w_T)
+\]
+we want a model for
+\[
+  p_\theta(w_1, w_2, \dots, w_T).
+\]
+
+Using the chain rule of probability we can always write
+\[
+  p_\theta(w_1, \dots, w_T)
+  = \prod_{t=1}^T p_\theta(w_t \mid w_1, \dots, w_{t-1}),
+\]
+where by convention $w_0 = \text{START}$ and we also usually model an
+\text{END} token.
+
+\textbf{Key idea:} instead of conditioning directly on the whole history
+$(w_1,\dots,w_{t-1})$, we let the RNN compress that history into a fixed-length
+vector $h_t$, and then condition on $h_t$:
+\[
+  h_t = f_\theta(w_1,\dots,w_{t-1}),
+  \qquad
+  p_\theta(w_t \mid w_1,\dots,w_{t-1})
+  = p_\theta(w_t \mid h_t).
+\]
+
+\subsection{Definition using an RNN}
+
+Let $V$ be the vocabulary of size $|V|$, and let $E \in \mathbb{R}^{|V|\times d}$
+be the embedding matrix. For token $w_t$ we set
+\[
+  x_t = e(w_t) \in \mathbb{R}^d
+\]
+as its embedding.
+
+The RNN language model uses:
+
+\[
+  \begin{aligned}
+    h_t &= \mathcal{H}\bigl(W_{xh} x_t + W_{hh} h_{t-1} + b_h\bigr),
+    \qquad h_t \in \mathbb{R}^J,\\[0.2em]
+    o_t &= W_{hy} h_t + b_y, \qquad\qquad\quad\;\; o_t \in \mathbb{R}^{|V|},\\[0.2em]
+    p_\theta(w_t = v \mid h_t)
+        &= \mathrm{softmax}(o_t)_v
+        = \frac{\exp(o_{t,v})}{\sum_{v'}\exp(o_{t,v'})}.
+  \end{aligned}
+\]
+
+Here $o_t$ is a vector of \emph{logits} over the vocabulary: each component
+$o_{t,v}$ becomes the unnormalized score for word $v$ at position $t$.
+
+Intuitively:
+
+\begin{itemize}
+  \item $h_t$ is a summary of all previous words $(w_1,\dots,w_t)$.
+  \item The softmax layer turns $h_t$ into a full probability distribution over
+        the next word $w_{t+1}$.
+\end{itemize}
+
+\subsection{Picture: RNN language model over a sentence}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.7cm,
+    every node/.style={font=\small},
+    word/.style={draw, fill=green!20, rounded corners=2pt,
+                 minimum width=1.3cm, minimum height=0.6cm},
+    hidn/.style={draw, fill=orange!30, rounded corners=2pt,
+                 minimum width=1.3cm, minimum height=0.6cm},
+    dist/.style={draw, fill=blue!15, rounded corners=2pt,
+                 minimum width=1.3cm, minimum height=0.6cm},
+    >=stealth
+]
+
+% words (inputs)
+\node[word] (w0) at (0,0) {START};
+\node[word] (w1) at (2,0) {The};
+\node[word] (w2) at (4,0) {bat};
+\node[word] (w3) at (6,0) {made};
+\node[word] (w4) at (8,0) {noise};
+\node[word] (w5) at (10,0) {at};
+\node[word] (w6) at (12,0) {night};
+
+% hidden states
+\node[hidn] (h1) at (2,1.5) {$h_1$};
+\node[hidn] (h2) at (4,1.5) {$h_2$};
+\node[hidn] (h3) at (6,1.5) {$h_3$};
+\node[hidn] (h4) at (8,1.5) {$h_4$};
+\node[hidn] (h5) at (10,1.5) {$h_5$};
+\node[hidn] (h6) at (12,1.5) {$h_6$};
+\node[hidn] (h7) at (14,1.5) {$h_7$};
+
+% output distributions (over next word)
+\node[dist] (p1) at (2,3.0) {$p(w_1 \mid h_1)$};
+\node[dist] (p2) at (4,3.0) {$p(w_2 \mid h_2)$};
+\node[dist] (p3) at (6,3.0) {$p(w_3 \mid h_3)$};
+\node[dist] (p4) at (8,3.0) {$p(w_4 \mid h_4)$};
+\node[dist] (p5) at (10,3.0) {$p(w_5 \mid h_5)$};
+\node[dist] (p6) at (12,3.0) {$p(w_6 \mid h_6)$};
+\node[dist] (p7) at (14,3.0) {$p(\text{END} \mid h_7)$};
+
+% arrows: input -> hidden
+\draw[->] (w0) -- (h1);
+\draw[->] (w1) -- (h2);
+\draw[->] (w2) -- (h3);
+\draw[->] (w3) -- (h4);
+\draw[->] (w4) -- (h5);
+\draw[->] (w5) -- (h6);
+\draw[->] (w6) -- (h7);
+
+% arrows: hidden -> hidden
+\draw[->] (h1) -- (h2);
+\draw[->] (h2) -- (h3);
+\draw[->] (h3) -- (h4);
+\draw[->] (h4) -- (h5);
+\draw[->] (h5) -- (h6);
+\draw[->] (h6) -- (h7);
+
+% arrows: hidden -> distributions
+\draw[->] (h1) -- (p1);
+\draw[->] (h2) -- (p2);
+\draw[->] (h3) -- (p3);
+\draw[->] (h4) -- (p4);
+\draw[->] (h5) -- (p5);
+\draw[->] (h6) -- (p6);
+\draw[->] (h7) -- (p7);
+
+\end{tikzpicture}
+\end{center}
+
+Each $h_t$ is like a compressed memory of everything seen so far. From that
+memory we produce a distribution over the next word.
+
+\subsection{Training: maximum likelihood}
+
+Given a training sentence $(w_1^*, \dots, w_T^*)$, the RNN LM defines
+\[
+  p_\theta(w_1^*, \dots, w_T^*)
+  = \prod_{t=1}^T p_\theta(w_t^* \mid h_t),
+\]
+where $h_t$ is computed from the \emph{gold} history
+$(w_0^*, \dots, w_{t-1}^*)$ during training.
+
+We train by maximizing the log-probability (or equivalently minimizing the
+negative log-likelihood):
+\[
+  J(\theta)
+  = - \sum_{t=1}^T \log p_\theta(w_t^* \mid h_t).
+\]
+
+This is just a sum of cross-entropy losses, one at each time step.
+
+\section{Sampling from an RNN Language Model}
+
+Once we have learned $p_\theta$, we can \emph{generate} new sentences.
+
+\subsection{Sampling procedure (die-rolling view)}
+
+Think of each distribution $p_\theta(\cdot \mid h_t)$ as a big weighted die with
+$|V|$ faces (e.g.\ 50k faces). To sample a sentence:
+
+\begin{enumerate}
+  \item Start with the special token $w_0 = \text{START}$ and hidden state $h_0$.
+  \item For $t = 1,2,\dots$:
+  \begin{enumerate}
+    \item Compute $h_t$ from $w_{t-1}$ and $h_{t-1}$ using the RNN.
+    \item Compute the next-word distribution
+          $p_\theta(\cdot \mid h_t)$ via softmax.
+    \item \textbf{Roll the die:} sample a word $w_t$ from this distribution.
+    \item If $w_t = \text{END}$, stop; otherwise continue.
+  \end{enumerate}
+\end{enumerate}
+
+Intuitively:
+
+\begin{itemize}
+  \item At each step the RNN looks at everything it has generated so far (through
+        $h_t$) and produces a probability distribution over the next word.
+  \item Sampling from this distribution is like randomly picking a word, with
+        more probable words more likely to be chosen.
+\end{itemize}
+
+The same sampling idea used for $n$-gram language models (rolling a die for
+$p(w_t \mid w_{t-1}, \dots)$) works here as well; the only difference is that
+now the conditioning context is summarized by the hidden state $h_t$, rather
+than a fixed-size $n$-gram window.
+
+\chapter{Attention and Transformers}
+
+So far, our RNN or CNN has had to squeeze all information into a single hidden
+state vector. \textbf{Attention} relaxes this bottleneck: instead of using
+just one hidden state, the model can \emph{look back} at all previous vectors
+and pick out the ones that matter most for the current step.
+
+\subsection{Core idea: a soft focus over positions}
+
+Suppose we have a sequence of vectors
+\[
+  v_1, v_2, \dots, v_t \in \mathbb{R}^d
+\]
+(these are called the \textbf{values}). We want to build a new vector
+$x'_t$ that is a “summary” of them, but where some positions count more than
+others.
+
+Attention does this by taking a \textbf{weighted average}:
+\[
+  x'_t = \sum_{j=1}^t a_{t,j} \, v_j,
+\]
+where the weights $a_{t,1},\dots,a_{t,t}$ are non-negative and sum to $1$.
+You can think of $a_{t,j}$ as “how much position $j$ matters when we are at
+time $t$.”
+
+We call:
+
+\begin{itemize}
+  \item $v_j$ = \textbf{values}: the vectors we might want to look at,
+  \item $a_{t,j}$ = \textbf{attention weights}: how much we pay attention to
+        each $v_j$,
+  \item $x'_t$ = \textbf{context vector}: the attended summary at time $t$.
+\end{itemize}
+
+\subsection{From scores to weights}
+
+How do we get the weights $a_{t,j}$?
+
+1. First we compute a \textbf{score} $s_{t,j}$ for each pair
+   “current position $t$” and “source position $j$”.
+2. Then we apply a softmax over the scores to turn them into probabilities:
+   \[
+     a_{t,j} = \frac{\exp(s_{t,j})}{\sum_{k=1}^t \exp(s_{t,k})}.
+   \]
+
+So the picture is:
+\[
+  \text{values } v_j
+  \;\xrightarrow{\text{scores } s_{t,j}}\;
+  \xrightarrow{\text{softmax}}\;
+  \text{weights } a_{t,j}
+  \;\xrightarrow{\;\sum a_{t,j} v_j\;}\;
+  x'_t.
+\]
+
+High score $\Rightarrow$ high weight $\Rightarrow$ that value vector matters more
+in the final sum.
+
+\subsection{Queries, keys, and values}
+
+In modern attention (Transformers), the scores come from three sets of vectors:
+
+\begin{itemize}
+  \item \textbf{Queries} $q_t$: “what I am looking for” at position $t$.
+  \item \textbf{Keys} $k_j$: “labels” attached to each position $j$ that say
+        what is stored there.
+  \item \textbf{Values} $v_j$: the actual information stored at position $j$
+        (what we will mix together).
+\end{itemize}
+
+These are computed from the input vectors $x_j$ using learned matrices:
+\[
+  q_j = W_q^\top x_j,\qquad
+  k_j = W_k^\top x_j,\qquad
+  v_j = W_v^\top x_j.
+\]
+
+
+\[
+  s_{t,j} = \frac{k_j^\top q_t}{\sqrt{d_k}},
+  \quad
+  a_t = \mathrm{softmax}(s_t),
+  \quad
+  x'_t = \sum_j a_{t,j} v_j.
+\]
+
+\paragraph{1. $W_q$ and $W_k$ learn a notion of ``relevance''.}
+
+Think of $x_t$ (token embeddings or hidden states) as rich, general-purpose
+vectors. Different tasks care about different relationships:
+
+\begin{itemize}
+  \item subject $\leftrightarrow$ verb agreement,
+  \item adjective $\leftrightarrow$ noun,
+  \item alignment between source and target words in translation,
+  \item long-range dependencies like \texttt{if} \(\leftrightarrow\) \texttt{then}.
+\end{itemize}
+
+The raw dot product $x_t^\top x_j$ does not necessarily capture these specific
+relationships cleanly. So we first pass $x_t$ and $x_j$ through \emph{learned}
+linear maps:
+
+\[
+  q_t = W_q^\top x_t, \qquad k_j = W_k^\top x_j.
+\]
+
+You can think of $W_q$ and $W_k$ as learning a new coordinate system where:
+\[
+  \text{``relevant pairs''} \quad \Longrightarrow \quad q_t \cdot k_j \text{ is large},
+\]
+\[
+  \text{``irrelevant pairs''} \quad \Longrightarrow \quad q_t \cdot k_j \text{ is small}.
+\]
+
+So the dot product $k_j^\top q_t$ is really a \emph{learned similarity score}
+between token $t$ and token $j$, in a space chosen by the model.
+
+Backpropagation adjusts $W_q$ and $W_k$ so that, whenever the model \emph{should}
+attend to position $j$ when predicting at position $t$, the gradient nudges
+$k_j^\top q_t$ upwards; when it should \emph{not} attend, it nudges it downwards.
+Over many examples, the matrices learn to encode exactly the kind of features
+that make two positions ``go together'' for the task.
+
+\paragraph{2. Softmax turns similarities into a soft focus.}
+
+Once we have scores $s_{t,j} = k_j^\top q_t / \sqrt{d_k}$, we apply softmax over
+$j$:
+\[
+  a_{t,j} = \frac{\exp(s_{t,j})}{\sum_k \exp(s_{t,k})}.
+\]
+
+Now $a_t$ is a probability distribution over positions. If $q_t$ is very aligned
+with $k_5$, then $s_{t,5}$ is large and $a_{t,5}$ is close to $1$, meaning
+``focus on position 5''. If multiple positions are mildly aligned, the
+distribution will be spread out (soft focus).
+
+So:
+\[
+  q_t, k_j \;\xrightarrow{\text{dot product}} s_{t,j}
+  \;\xrightarrow{\text{softmax}} a_{t,j}
+\]
+is: “compute how much each past position matches what I currently need, then
+normalize those matches into attention weights.”
+
+\paragraph{3. $W_v$ controls \emph{what} information flows, not just \emph{where}.}
+
+Even if $W_q$ and $W_k$ tell us \emph{where} to look (which tokens are relevant),
+we still need to decide \emph{what} content from those tokens to mix.
+
+\[
+  v_j = W_v^\top x_j
+\]
+is a learned transformation that extracts the useful pieces of information from
+token $j$ for this particular attention head.
+
+Examples:
+
+\begin{itemize}
+  \item One head might learn $W_v$ that mostly keeps number/person information
+        (for agreement).
+  \item Another head might keep positional or syntactic information.
+  \item Another might keep semantic role information (who did what to whom).
+\end{itemize}
+
+The final context vector
+\[
+  x'_t = \sum_j a_{t,j} v_j
+\]
+is thus a \emph{weighted blend of specially processed content} from other
+positions. $W_v$ decides the “features” each position contributes; $a_{t,j}$
+decides how much each position contributes.
+
+\paragraph{4. How they correlate, geometrically.}
+
+Geometric picture:
+
+\begin{itemize}
+  \item $W_q$ and $W_k$ map $x_t$ and $x_j$ into a common ``attention space''
+        $\mathbb{R}^{d_k}$.
+  \item In this space, the angle / dot product between $q_t$ and $k_j$
+        encodes their relevance:
+        \[
+          k_j^\top q_t
+          = \|k_j\| \,\|q_t\| \cos\theta_{t,j}.
+        \]
+  \item Training pushes relevant pairs to have small angles (large cosine),
+        irrelevant pairs to have large angles (small or negative cosine).
+  \item Softmax over these dot products turns those geometric relations
+        into probability-like weights.
+\end{itemize}
+
+So the correlation you see in $k_j^\top q_t$ is not magic: it is the result of
+$W_q$ and $W_k$ being trained so that \emph{the right things become aligned}
+in the attention space.
+
+\paragraph{5. Summary}
+
+\begin{itemize}
+  \item $W_q$: learns how to turn the current token into a query: “what am I
+        looking for right now?”
+  \item $W_k$: learns how to turn each token into a key: “what do I have to
+        offer, in terms of features the queries might care about?”
+  \item $W_v$: learns how to turn each token into a value: “if someone pays
+        attention to me, this is the information they will receive.”
+  \item Dot products $k_j^\top q_t$ measure learned compatibility between
+        “what I need” and “what you offer”; softmax turns this into weights;
+        the weighted sum of $v_j$ produces the final attended vector $x'_t$.
+\end{itemize}
+
+\subsection{Scaled dot-product attention}
+
+The most common scoring function is the (scaled) dot product between query and
+key:
+\[
+  s_{t,j} = \frac{k_j^\top q_t}{\sqrt{d_k}},
+\]
+where $d_k$ is the dimension of the keys (and queries).
+
+Then we apply softmax over $j$:
+\[
+  a_t = \mathrm{softmax}(s_t)
+  \quad\text{where}\quad
+  (s_t)_j = s_{t,j},
+\]
+and finally
+\[
+  x'_t = \sum_{j=1}^t a_{t,j} \, v_j.
+\]
+
+Putting it all together, for a fixed $t$:
+
+\[
+  x_j \xrightarrow{W_q,W_k,W_v} q_j, k_j, v_j
+  \xrightarrow{s_{t,j} = \frac{k_j^\top q_t}{\sqrt{d_k}}}
+  s_t
+  \xrightarrow{\text{softmax}}
+  a_t
+  \xrightarrow{\sum a_{t,j} v_j}
+  x'_t.
+\]
+
+\subsection{Intuition with a sentence}
+
+Imagine the sentence:
+
+\[
+  \text{``The animal did not \underline{eat} the food.''}
+\]
+
+When predicting something related to the word \texttt{eat}, we might want to
+pay special attention to the word \texttt{not}, because it flips the meaning.
+
+\begin{itemize}
+  \item The query $q_t$ at position \texttt{eat} encodes “I care about things
+        that tell me whether this action really happened.”
+  \item The keys $k_j$ for different positions encode what each word offers:
+        tense, negation, subject, object, etc.
+  \item The dot products $k_j^\top q_t$ will be larger when the key matches
+        what the query is looking for (e.g.\ the key for \texttt{not}).
+  \item Softmax turns these scores into weights, so the model focuses more on
+        \texttt{not} and maybe the subject and object, and less on irrelevant
+        words like \texttt{the}.
+\end{itemize}
+
+The resulting context vector $x'_t$ is therefore a smart blend of the other
+words, with the most relevant ones contributing the most.
+
+\subsection{Why attention is powerful}
+
+\begin{itemize}
+  \item \textbf{No fixed bottleneck}: Instead of cramming all history into a
+        single hidden state, the model can dynamically look back at any part of
+        the sequence.
+  \item \textbf{Content-based access}: It does not just look at “position 3” or
+        “the last word”, but at “whatever looks most relevant to my current
+        query”.
+  \item \textbf{Parallelism}: In Transformers, we can compute attention for all
+        positions at once using matrix operations.
+\end{itemize}
+
+At a high level, attention is just:  
+\[
+  \text{“compute how relevant everything else is to me, then take a weighted
+  average of it.”}
+\]
+The formulas are just a precise way to implement this idea.
+
+
+\section{Transformer Language Models}
+
+Transformers are another way to build a language model \(p(w_t \mid w_{<t})\),
+just like an RNN-LM, but with a very different internal mechanism.
+
+\subsection{Big picture}
+
+Input: a sequence of tokens
+\[
+  (w_1, w_2, \dots, w_T).
+\]
+
+We turn them into vectors (embeddings + position info):
+\[
+  x_1, x_2, \dots, x_T \in \mathbb{R}^d.
+\]
+
+Then we pass these through several \textbf{Transformer layers}. Each layer
+contains:
+
+\begin{enumerate}
+  \item self-attention (each position looks at other positions),
+  \item a small feed-forward neural network (applied to each position),
+  \item layer normalization,
+  \item residual (skip) connections.
+\end{enumerate}
+
+After a stack of layers, we get final hidden states
+\[
+  h_1, h_2, \dots, h_T.
+\]
+For a language model, at each position \(t\) we use \(h_t\) to predict \(w_t\)
+(or the next token, depending on convention) via a linear layer + softmax, just
+like the RNN-LM:
+\[
+  p(w_t \mid w_{<t}) = \mathrm{softmax}(W_{\text{out}} h_t)_{{w_t}}.
+\]
+
+So \emph{externally} a Transformer LM looks very similar to an RNN-LM: it takes
+a prefix of tokens and outputs a distribution over the next word.
+
+\subsection{Key difference from RNNs: no recurrence}
+
+In an RNN, we have a recurrence:
+\[
+  h_t = f(h_{t-1}, x_t),
+\]
+so you must process the sequence one step at a time. The information about
+previous words flows through the chain of hidden states
+\(h_1 \to h_2 \to \dots \to h_T\).
+
+In a Transformer:
+
+\begin{itemize}
+  \item There is \textbf{no recurrent connection} along time.
+  \item Each layer takes the whole sequence
+        \((x_1,\dots,x_T)\) (or the layer's current states) \emph{all at once}.
+  \item Self-attention lets each position directly “look at” other positions in
+        the sequence.
+\end{itemize}
+
+This has two big consequences:
+
+\begin{enumerate}
+  \item \textbf{Parallelism:} we can compute all positions in a layer in
+        parallel (great for GPUs).
+  \item \textbf{Easier long-range dependencies:} any position can directly
+        attend to any other, without information having to hop through many
+        time steps.
+\end{enumerate}
+
+\subsection{Inside one Transformer layer (causal self-attention)}
+
+Consider one layer with inputs
+\[
+  h^{(\ell-1)}_1, \dots, h^{(\ell-1)}_T.
+\]
+For language modeling we use \textbf{masked self-attention}, meaning position
+\(t\) can only look at positions \(\le t\) (so we don’t peek at the future).
+
+\paragraph{1. Build queries, keys, values.}
+For each position \(t\):
+\[
+  q_t = W_q^\top h^{(\ell-1)}_t, \quad
+  k_t = W_k^\top h^{(\ell-1)}_t, \quad
+  v_t = W_v^\top h^{(\ell-1)}_t.
+\]
+
+\paragraph{2. Compute attention over previous positions.}
+For a fixed position \(t\), we compute scores to all allowed positions
+\(j \le t\):
+
+\[
+  s_{t,j} = \frac{k_j^\top q_t}{\sqrt{d_k}}
+  \quad (\text{and set } s_{t,j} = -\infty \text{ for } j > t \text{ to enforce the mask}).
+\]
+
+Softmax over these scores gives attention weights:
+\[
+  a_{t,j} = \frac{\exp(s_{t,j})}{\sum_{k \le t} \exp(s_{t,k})}.
+\]
+
+\paragraph{3. Weighted sum of values.}
+The attended context for position \(t\) is
+\[
+  z_t = \sum_{j \le t} a_{t,j} \, v_j.
+\]
+
+\paragraph{4. Feed-forward and residual.}
+Then we pass \(z_t\) through a small feed-forward network and add skip
+connections (schematically):
+\[
+  \tilde{h}_t = \mathrm{LayerNorm}(h^{(\ell-1)}_t + z_t),
+\]
+\[
+  h^{(\ell)}_t = \mathrm{LayerNorm}(\tilde{h}_t + \mathrm{FFN}(\tilde{h}_t)).
+\]
+
+We repeat this for each layer \(\ell\). The result after several layers is the
+final \(h_t\) used for prediction.
+
+\subsection{Intuition: how is this different from an RNN-LM?}
+
+\paragraph{RNN-LM view.}
+\begin{itemize}
+  \item There is a single “pipe” of information through time:
+        \(h_1 \to h_2 \to \dots\).
+  \item To use information from word \(w_1\) at position \(t=10\), it must
+        survive through 9 recurrent updates.
+  \item Training must backpropagate through many time steps; this can cause
+        vanishing/exploding gradients.
+\end{itemize}
+
+\paragraph{Transformer LM view.}
+\begin{itemize}
+  \item Each layer lets every position \emph{directly} look back at all previous
+        positions via attention.
+  \item If word \(w_1\) is crucial for predicting \(w_{10}\), self-attention in
+        a layer can immediately give \(h_{10}\) a strong connection to
+        information from position 1 (large attention weight).
+  \item Multiple layers allow more complex patterns (e.g.\ one layer finds
+        coreference, another tracks syntax, etc.), but there is no single
+        “hidden state bottleneck”.
+\end{itemize}
+
+\subsection{Side-by-side summary: RNN-LM vs Transformer LM}
+
+\begin{center}
+\begin{tabular}{p{0.45\linewidth} p{0.45\linewidth}}
+\toprule
+\textbf{RNN Language Model} & \textbf{Transformer Language Model} \\
+\midrule
+Hidden state \(h_t\) updated sequentially from \(h_{t-1}\) and \(x_t\). &
+All positions processed in parallel within a layer using self-attention. \\[0.3em]
+
+Context flows through a chain: \(w_1 \to h_1 \to h_2 \to \dots \to h_t\). &
+Each position \(t\) can directly attend to any earlier position \(j \le t\). \\[0.3em]
+
+Harder to model long-range dependencies; information may be diluted. &
+Long-range dependencies are easier: “shortcuts” via attention. \\[0.3em]
+
+Training is inherently sequential across time steps. &
+Highly parallelizable across all tokens in a sequence. \\[0.3em]
+
+Memory of the past is compressed into a single vector \(h_t\). &
+Memory comes from a dynamic weighted mix of many past vectors via attention. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{But the language modeling objective is the same}
+
+Despite all these internal differences, both RNN LMs and Transformer LMs are
+trained with essentially the same goal:
+
+\[
+  \max_\theta \sum_{\text{sentences}} \sum_t \log p_\theta(w_t \mid w_{<t}),
+\]
+
+and at sampling time they both repeatedly:
+
+\begin{enumerate}
+  \item take the prefix so far,
+  \item compute a distribution over the next token,
+  \item sample or pick the next token,
+  \item append it and repeat.
+\end{enumerate}
+
+Transformers just use attention-based layers instead of recurrent layers to
+compute the hidden states \(h_t\) that define those next-token distributions.
+
+
+
+
+\section{Residual Connections}
+
+Deep networks often suffer from \emph{degradation}: as we stack more layers,
+training (and test) error can actually get \textbf{worse}, even though in
+principle a deeper network should be at least as good as a shallow one.
+
+\subsection{Plain vs.\ residual layers}
+
+A normal layer computes
+\[
+  b = f(a)
+\]
+for some transformation $f$ (e.g.\ linear layer + nonlinearity).  
+
+A \textbf{residual layer} instead computes
+\[
+  b = a + f(a).
+\]
+
+So the layer returns “input plus a change”. We call $f(a)$ the
+\emph{residual}.
+
+\subsection{Intuition 1: learn a small correction, not a whole new thing}
+
+If the best thing for a deep network to do at some layer is “almost identity”
+(leave the representation mostly unchanged), then:
+
+- In a plain layer, $f$ must learn to approximate the identity map
+  \[
+    f(a) \approx a,
+  \]
+  which can be awkward for complicated architectures.
+
+- In a residual layer, we can simply learn
+  \[
+    f(a) \approx 0
+    \quad\Rightarrow\quad
+    b = a + f(a) \approx a.
+  \]
+  So the layer can “do nothing” by outputting a small residual.  
+  If it needs to make changes, it only has to learn the \emph{difference}
+  between $a$ and the desired output.
+
+Think of it as: each residual block says  
+\[
+  \text{new representation} = \text{old representation} + \text{small tweak}.
+\]
+
+\subsection{Intuition 2: easier gradient flow}
+
+Consider the gradient of a loss $J$ with respect to the input $a$ of a residual
+block:
+\[
+  b = a + f(a)
+  \quad\Rightarrow\quad
+  \frac{\partial J}{\partial a}
+  = \frac{\partial J}{\partial b} \left( I + \frac{\partial f(a)}{\partial a} \right).
+\]
+
+Even if $\frac{\partial f(a)}{\partial a}$ is small or badly behaved, there is
+always an \textbf{identity path} for gradients (the $I$ term). This means:
+
+- gradients can flow “straight through” many residual blocks,
+- vanishing gradients are less severe,
+- very deep networks (dozens or hundreds of layers) become trainable.
+
+In a plain stack of layers $b = f(a)$, there is no such guaranteed shortcut.
+
+\subsection{Intuition 3: information highways}
+
+Another way to view residual connections:
+
+- The raw input $a$ is copied forward unchanged (the \emph{highway}),
+- $f(a)$ is an additional side computation that can add new information.
+
+If deeper layers decide that some early feature was important, it is still
+available via the skip path, even if intermediate transformations are noisy or
+imperfect. This is especially helpful in very deep CNNs and Transformers.
+
+\subsection{Residual blocks in Transformers}
+
+Each Transformer layer uses residual connections around its main sublayers:
+
+\begin{itemize}
+  \item self-attention sublayer:
+    \[
+      \tilde{h}_t = \mathrm{LayerNorm}\bigl(h_t + \mathrm{Attention}(h_t)\bigr),
+    \]
+  \item feed-forward sublayer:
+    \[
+      h'_t = \mathrm{LayerNorm}\bigl(\tilde{h}_t + \mathrm{FFN}(\tilde{h}_t)\bigr).
+    \]
+\end{itemize}
+
+So the model always has the option to:
+
+- keep the current representation (by making the residual small), or  
+- add a learned correction via attention / feed-forward.
+
+This combination of residual connections + normalization is a big reason why
+very deep Transformer language models can be trained reliably.
+
+
+\section{Position Embeddings}
+
+Self-attention by itself is \emph{position-invariant}: if we reorder the input
+tokens but keep all the vectors the same, the attention mechanism would not
+know that we changed the order. But in language, order matters a lot.
+
+\subsection{Problem: attention does not know positions}
+
+If we only feed word embeddings $w_t$ to a Transformer, then
+\[
+  x_t = w_t
+\]
+contains no information about whether this word is first, second, third, etc.
+Self-attention would treat ``dog bites man'' and ``man bites dog'' as the same
+bag of word vectors.
+
+\subsection{Solution: add position embeddings}
+
+We give each position $t$ its own \textbf{position embedding} $p_t$, and define
+the input to the Transformer as
+\[
+  x_t = w_t + p_t.
+\]
+
+\begin{itemize}
+  \item $w_t$ encodes \emph{which word} it is.
+  \item $p_t$ encodes \emph{where} it is in the sequence.
+  \item Every word that appears in position $t$ uses the \emph{same} $p_t$.
+\end{itemize}
+
+So the model sees both content and location. The attention mechanism can then
+learn patterns like “attend to the previous token” or “attend to the verb that
+comes after this auxiliary”.
+
+\subsection{Varieties of position embeddings}
+
+\begin{itemize}
+  \item \textbf{Learned, absolute}: $p_t$ is a learned vector for position $t$, 
+        just like a word embedding is learned for each word type.
+  \item \textbf{Fixed, sinusoidal}: $p_t$ is computed from $t$ using sine/cosine
+        functions; this gives nice extrapolation properties.
+  \item \textbf{Relative}: instead of encoding absolute position $t$, we encode
+        \emph{relative offsets} (e.g.\ “two tokens to the left of me”). This can
+        be built into the attention scores.
+\end{itemize}
+
+No matter the variant, the key idea is the same: inject ordering information
+so that self-attention can tell “who is before whom”.
+
+% --------------------------------------------------
+
+\section{Batching: Padding and Truncation}
+
+Transformers are extremely fast partly because they process many tokens \emph{in
+parallel}. We usually do not feed one sentence at a time; we feed a \emph{batch}
+of $B$ sentences.
+
+\subsection{Different lengths cause a mismatch}
+
+Sentences in a dataset have different lengths, but the Transformer expects a
+nice rectangular tensor:
+\[
+  \text{shape} \approx (\text{batch size } B) \times
+                      (\text{max length in batch}) \times
+                      (\text{embedding dim}).
+\]
+
+To make this work, we use:
+
+\begin{itemize}
+  \item \textbf{Padding}: add special \texttt{[PAD]} tokens to shorter
+        sentences so that all sequences in a batch have the same length.
+  \item \textbf{Truncation}: optionally cut off very long sentences at a
+        maximum length (e.g.\ 512 tokens) so that computation stays manageable.
+\end{itemize}
+
+For example, if the longest sentence in the batch has 12 tokens, we pad all
+others up to length 12.
+
+\subsection{Masks for padding}
+
+We do not want the model to pay attention to artificial \texttt{[PAD]} tokens.
+So we create a \textbf{padding mask}:
+
+\begin{itemize}
+  \item 1 for real tokens,
+  \item 0 for padding.
+\end{itemize}
+
+This mask is used in attention so that scores involving padding positions are
+ignored (set to $-\infty$ before softmax). As a result, padding is invisible to
+the model, but it lets us keep a nice rectangular batch for efficient GPU
+computation.
+
+% --------------------------------------------------
+
+\section{Greedy Decoding for a Language Model}
+
+Once we have trained a language model $p_\theta(w_t \mid w_{<t})$, we can use it
+to \emph{generate} text. Decoding is basically a search problem over possible
+sentences.
+
+\subsection{Setup as a search problem}
+
+Imagine a tree where:
+
+\begin{itemize}
+  \item Each node is a \textbf{partial sequence} (e.g.\ ``t'', then ``to'',
+        then ``top'', \dots).
+  \item Each outgoing edge corresponds to choosing the next token (a character
+        or word), with a cost equal to the negative log-probability.
+\end{itemize}
+
+The probability of a full sequence is the product of next-token probabilities,
+or equivalently the sum of negative log-probabilities along its path.
+
+\subsection{Greedy decoding}
+
+\textbf{Greedy} decoding is the simplest search strategy:
+
+\begin{enumerate}
+  \item Start at the root (empty or START token).
+  \item At each step, compute the distribution $p_\theta(\cdot \mid w_{<t})$.
+  \item Pick the single token with the \emph{highest} probability
+        (lowest negative log-probability).
+  \item Append it to the sequence.
+  \item Stop when you reach an END token or a max length.
+\end{enumerate}
+
+Intuition:
+
+\begin{itemize}
+  \item At each step we take the locally best option (“most probable next word”).
+  \item This is fast (linear in sequence length).
+  \item But it is only a heuristic: it does \emph{not} guarantee the globally
+        most probable full sentence, because an early greedy choice might block
+        a better path later.
+\end{itemize}
+
+More advanced methods (beam search, sampling with temperature, etc.) try to
+balance quality and diversity, but greedy decoding is the basic starting point.
+
+% --------------------------------------------------
+
+\section{Key--Value Cache for Fast Generation}
+
+Transformers are very efficient during training (we process whole sequences at
+once), but generation is \emph{sequential}: we generate one token at a time,
+feeding it back in. The naive implementation would recompute attention over the
+entire prefix at each step, which is expensive.
+
+\subsection{Observation: past keys and values do not change}
+
+For a given layer, remember that for each position $j$ we compute:
+\[
+  q_j = W_q^\top x_j, \quad
+  k_j = W_k^\top x_j, \quad
+  v_j = W_v^\top x_j.
+\]
+
+During generation:
+
+\begin{itemize}
+  \item Once we have computed $k_j$ and $v_j$ for an earlier token $x_j$, they
+        will never change.
+  \item At a new time step $t$, we only need:
+        \begin{itemize}
+          \item the new query $q_t$ (from the new token),
+          \item all previous keys/values $\{k_1,\dots,k_{t-1}\}$,
+          \item and then we compute scores $s_{t,j} = k_j^\top q_t / \sqrt{d_k}$
+                and attention.
+        \end{itemize}
+\end{itemize}
+
+\subsection{Key--value cache}
+
+So we store (“cache”) the keys and values from earlier steps:
+
+\begin{itemize}
+  \item \textbf{KV cache}: at each layer, maintain arrays of
+        \[
+          K = [k_1, k_2, \dots, k_{t-1}], \quad
+          V = [v_1, v_2, \dots, v_{t-1}].
+        \]
+  \item At a new step $t$:
+        \begin{enumerate}
+          \item Compute $q_t, k_t, v_t$ for the new token.
+          \item Append $k_t, v_t$ to the cache.
+          \item Compute attention for $q_t$ using the cached $K, V$.
+        \end{enumerate}
+  \item We \textbf{discard} old queries, scores, and attention weights, because
+        we no longer need them.
+\end{itemize}
+
+\subsection{Why this is helpful}
+
+Without a KV cache:
+
+\begin{itemize}
+  \item At step $t$, you would recompute $k_j, v_j$ for all $j \le t$ and pay an
+        $O(t^2)$ cost across all steps.
+\end{itemize}
+
+With a KV cache:
+
+\begin{itemize}
+  \item At step $t$, you only compute $k_t, v_t$ once and reuse all old ones.
+  \item The total cost over a sequence is roughly $O(T^2)$ for attention, but
+        you avoid a huge constant factor from redundant computation.
+  \item This is crucial for fast inference in large models.
+\end{itemize}
+
+So the KV cache is just an efficiency trick: remember past keys and values so
+you can reuse them when attending from future tokens, instead of recomputing
+everything from scratch.
+
+
+
+
+\chapter{RL and Markov Decision Processes (MDPs)}
+
+In reinforcement learning we model the world as a \textbf{Markov Decision Process} (MDP). This is just a formal way to describe a game that unfolds over time.
+
+\subsection{Environment (the MDP)}
+
+\begin{itemize}
+  \item \textbf{State space} $\mathcal{S}$: all possible situations the agent can be in.
+  \item \textbf{Action space} $\mathcal{A}$: all actions the agent can choose.
+  \item \textbf{Reward function} $R : \mathcal{S} \times \mathcal{A} \to \mathbb{R}$, where $R(s,a)$ is the immediate reward for taking action $a$ in state $s$.
+  \item \textbf{Transition probabilities} $p(s' \mid s,a)$: probability of moving to next state $s'$ when we take action $a$ in state $s$.
+\end{itemize}
+
+Deterministic transitions are a special case: there is a transition function $\delta(s,a)$ such that
+\[
+  p(s' \mid s,a) =
+  \begin{cases}
+    1, & \text{if } \delta(s,a) = s',\\[0.3em]
+    0, & \text{otherwise.}
+  \end{cases}
+\]
+
+\subsubsection*{Markov assumption}
+
+The \textbf{Markov assumption} says that the next state depends only on the current state and action:
+\[
+  p(s_{t+1} \mid s_t, a_t, s_{t-1}, a_{t-1}, \dots, s_0, a_0)
+  = p(s_{t+1} \mid s_t, a_t).
+\]
+
+All relevant information from the past is summarized by $s_t$.
+
+\subsection{Agent (the model)}
+
+\begin{itemize}
+  \item \textbf{Policy} $\pi$: a rule for choosing actions. For a deterministic policy, $\pi : \mathcal{S} \to \mathcal{A}$ and $a_t = \pi(s_t)$.
+  \item \textbf{Value function} $V^\pi : \mathcal{S} \to \mathbb{R}$: the expected long-term reward when we start in state $s$ and follow policy $\pi$.
+\end{itemize}
+
+\subsection{How an MDP generates a trajectory}
+
+A typical trajectory $(s_0,a_0,r_0,s_1,a_1,r_1,\dots)$ is generated as:
+
+\begin{enumerate}
+  \item Start in some initial state $s_0 \in \mathcal{S}$.
+  \item For time steps $t = 0,1,2,\dots$:
+    \begin{enumerate}
+      \item Observe current state $s_t$.
+      \item Choose action $a_t = \pi(s_t)$.
+      \item Receive reward $r_t = R(s_t,a_t)$.
+      \item Sample next state $s_{t+1} \sim p(\,\cdot \mid s_t,a_t)$.
+    \end{enumerate}
+\end{enumerate}
+
+We measure performance by the \textbf{discounted total reward}
+\[
+  G_0 = \sum_{t=0}^{\infty} \gamma^t r_t,
+\]
+where $0 < \gamma < 1$ is the discount factor (future rewards are worth slightly less).
+
+\section{Reinforcement Learning Objective and Value Functions}
+
+\subsection{Goal: find a good policy}
+
+For a given policy $\pi$, the \textbf{state-value function} is
+\[
+  V^\pi(s)
+  = \mathbb{E}\!\left[ \sum_{t=0}^{\infty} \gamma^t r_t \,\bigg|\, s_0 = s,\ \pi \right].
+\]
+
+Intuitively, $V^\pi(s)$ is the expected total discounted reward if we start in state $s$ and follow policy $\pi$ forever.
+
+\[
+  \pi^* = argmax_\pi V^\pi(s) \quad \text{for all relevant states } s.
+\]
+
+
+\subsection{Bellman equation: recursive definition of $V^\pi$}
+
+We can expand $V^\pi(s)$ one step into the future. From state $s$:
+
+- We take action $a = \pi(s)$,
+- get immediate reward $R(s,a)$,
+- move to next state $s'$ according to $p(s' \mid s,a)$,
+- and from $s'$ onward we expect $V^\pi(s')$.
+
+So
+\[
+  V^\pi(s)
+  = \mathbb{E}\big[r_0 + \gamma G_1 \,\big|\, s_0 = s,\ \pi\big]
+  = \mathbb{E}\big[r_0 \mid s_0 = s,\ \pi\big]
+    + \gamma\, \mathbb{E}\big[G_1 \mid s_0 = s,\ \pi\big].
+\]
+
+Using $r_0 = R(s,\pi(s))$ and the transition probabilities, this becomes
+\[
+  V^\pi(s)
+  = R(s,\pi(s))
+    + \gamma \sum_{s' \in \mathcal{S}}
+        p(s' \mid s,\pi(s))\, V^\pi(s').
+\]
+
+This is the \textbf{Bellman equation} for $V^\pi$.
+
+Intuitively:
+
+\[
+  \text{value at } s
+  = \underbrace{\text{reward now}}_{\text{$R(s,\pi(s))$}}
+    + \underbrace{\text{discounted expected value of the next state}}_{
+        \gamma \sum_{s'} p(s' \mid s,\pi(s)) V^\pi(s')
+      }.
+\]
+
+Because of the Markov assumption, “the future” depends on the whole past only
+through the current state $s$, which is why this neat recursive definition
+works.
+
+
+\section{Example: Policy Evaluation in a Tiny Grid MDP}
+
+We have a small grid with states $0,1,2,3,4,5,6$ arranged as in the figure (lecture slide blue example).
+The ball starts at state $1$.
+
+\begin{itemize}
+  \item Entering state $0$ (safety) gives reward $-2$.
+  \item Entering state $5$ (field goal) gives reward $3$.
+  \item Entering state $6$ (touchdown) gives reward $7$.
+  \item Entering any other state gives reward $0$.
+\end{itemize}
+
+We use discount factor $\gamma = 0.9$ and assume \emph{deterministic}
+transitions: an action just moves the ball to the indicated neighbor.
+
+\subsection*{The blue policy}
+
+The blue arrows in the slide define a deterministic policy $\pi_{\text{blue}}$:
+
+\begin{itemize}
+  \item From $1$: move left into $0$.
+  \item From $2$: move left into $1$.
+  \item From $3$: move right into $4$.
+  \item From $4$: move up into $5$.
+\end{itemize}
+
+(States $0,5,6$ are terminal for this example; once we enter them, the game
+stops and we receive no additional reward.)
+
+\subsection*{Bellman equation for a fixed policy}
+
+For a deterministic policy and deterministic transitions, the Bellman equation
+for $V^\pi(s)$ simplifies to
+\[
+  V^\pi(s)
+  = R(s,\pi(s)) + \gamma\, V^\pi\!\bigl(s'\bigr),
+\]
+where $s'$ is the next state under the policy (the state we move to when we take
+action $\pi(s)$).
+
+We will estimate $V^{\pi_{\text{blue}}}$ by \emph{iterative policy evaluation}:
+
+\[
+  V^{(k+1)}(s)
+  = R(s,\pi_{\text{blue}}(s)) + \gamma\, V^{(k)}\!\bigl(s'\bigr),
+\]
+starting from $V^{(0)}(s) = 0$ for all states.
+
+\subsection*{First sweep: $V^{(1)}$}
+
+Using $V^{(0)} \equiv 0$:
+
+\begin{align*}
+V^{(1)}(1)
+  &= R(1,\pi(1)) + \gamma V^{(0)}(0)
+   = (-2) + 0.9 \cdot 0
+   = -2,\\
+V^{(1)}(2)
+  &= R(2,\pi(2)) + \gamma V^{(0)}(1)
+   = 0 + 0.9 \cdot 0
+   = 0,\\
+V^{(1)}(3)
+  &= R(3,\pi(3)) + \gamma V^{(0)}(4)
+   = 0 + 0.9 \cdot 0
+   = 0,\\
+V^{(1)}(4)
+  &= R(4,\pi(4)) + \gamma V^{(0)}(5)
+   = 3 + 0.9 \cdot 0
+   = 3.
+\end{align*}
+
+We also keep $V^{(1)}(0) = 0$ and $V^{(1)}(6) = 0$ for the terminal states (we
+treat their value as just their immediate payoff).
+
+So after one sweep we effectively have:
+\[
+  V^{(1)}(0{:}6) \approx [0,\ -2,\ 0,\ 0,\ 3,\ 0,\ 0].
+\]
+
+\subsection*{Second sweep: $V^{(2)}$ (the numbers on the slide)}
+
+Now we plug $V^{(1)}$ into the Bellman update again:
+
+\begin{align*}
+V^{(2)}(1)
+  &= R(1,\pi(1)) + \gamma V^{(1)}(0)
+   = -2 + 0.9 \cdot 0
+   = -2,\\
+V^{(2)}(2)
+  &= R(2,\pi(2)) + \gamma V^{(1)}(1)
+   = 0 + 0.9 \cdot (-2)
+   = -1.8,\\
+V^{(2)}(3)
+  &= R(3,\pi(3)) + \gamma V^{(1)}(4)
+   = 0 + 0.9 \cdot 3
+   = 2.7,\\
+V^{(2)}(4)
+  &= R(4,\pi(4)) + \gamma V^{(1)}(5)
+   = 3 + 0.9 \cdot 0
+   = 3.
+\end{align*}
+
+Again we keep $V^{(2)}(0) = 0$ and $V^{(2)}(6) = 0$.
+
+So after the second sweep we have the values shown under the grid:
+\[
+  V^{(2)}(0{:}6) \approx [0,\ -2,\ -1.8,\ 2.7,\ 3,\ 0,\ 0].
+\]
+
+\subsection*{Intuition}
+
+\begin{itemize}
+  \item State $1$ is bad, because following the policy immediately sends us
+        into the safety state with reward $-2$.
+  \item State $2$ is also bad, but slightly less so: from $2$ we go to $1$,
+        and \emph{then} to the safety, so its value is the discounted version
+        of $-2$, namely $0.9 \cdot (-2) = -1.8$.
+  \item State $3$ is good: from $3$ we go to $4$, and then from $4$ to $5$ with
+        reward $3$, so we get $0.9 \cdot 3 = 2.7$ in expectation.
+  \item State $4$ is very good: we immediately go to the field-goal state and
+        get reward $3$.
+\end{itemize}
+
+Repeatedly applying the Bellman update like this would eventually converge to
+the true values $V^{\pi_{\text{blue}}}(s)$ for all states $s$.
+
+\section{Optimal Value Function and Stochastic Rewards}
+
+The \emph{optimal value function} $V^*(s)$ is the best possible value we can
+achieve from state $s$ if we act optimally:
+\[
+  V^*(s) = \max_\pi V^\pi(s).
+\]
+
+For a single policy $\pi$ we had
+\[
+  V^\pi(s)
+  = \sum_{s'} p(s' \mid s,\pi(s))
+      \bigl( R(s,\pi(s),s') + \gamma V^\pi(s') \bigr).
+\]
+
+For the optimal value function we choose the best action in each state, so
+\[
+  V^*(s)
+  = \max_{a}
+      \sum_{s'} p(s' \mid s,a)
+        \bigl( R(s,a,s') + \gamma V^*(s') \bigr).
+\]
+\begin{eg}
+  
+computing $V^*(s_4)$
+Rewards:
+\[
+  R(s,a,s') =
+  \begin{cases}
+    -2 & \text{if we enter state } 0,\\
+     3 & \text{if we enter state } 5,\\
+     7 & \text{if we enter state } 6,\\
+     0 & \text{otherwise.}
+  \end{cases}
+\]
+Discount factor: $\gamma = 0.9$.
+
+Assume $0,5,6$ are terminal with $V^*(0) = V^*(5) = V^*(6) = 0$.
+
+From state $4$ we consider two actions: right $(\to)$ and up $(\uparrow)$.
+Suppose
+\[
+  p(s_6 \mid s_4,\to) = 0.8,\quad
+  p(s_5 \mid s_4,\to) = 0.2,
+\]
+\[
+  p(s_6 \mid s_4,\uparrow) = 0.1,\quad
+  p(s_5 \mid s_4,\uparrow) = 0.9.
+\]
+
+Value of action right:
+\begin{align*}
+Q^*(s_4,\to)
+  &= \sum_{s'} p(s' \mid s_4,\to)
+       \bigl( R(s_4,\to,s') + \gamma V^*(s') \bigr) \\
+  &= 0.8(7 + 0.9 \cdot 0) + 0.2(3 + 0.9 \cdot 0) \\
+  &= 0.8 \cdot 7 + 0.2 \cdot 3 \\
+  &= 6.2.
+\end{align*}
+
+Value of action up:
+\begin{align*}
+Q^*(s_4,\uparrow)
+  &= 0.1(7 + 0.9 \cdot 0) + 0.9(3 + 0.9 \cdot 0) \\
+  &= 0.1 \cdot 7 + 0.9 \cdot 3 \\
+  &= 3.4.
+\end{align*}
+
+Thus
+\[
+  V^*(s_4) = \max\bigl(Q^*(s_4,\to),\, Q^*(s_4,\uparrow)\bigr)
+           = \max(6.2, 3.4)
+           = 6.2.
+\]
+\end{eg}
+
+
+\section{Value Iteration}
+
+We want to compute the optimal value function $V^*(s)$ that satisfies the
+Bellman optimality equation
+\[
+  V^*(s)
+  = \max_{a} \sum_{s'} p(s' \mid s,a)
+      \bigl( R(s,a,s') + \gamma V^*(s') \bigr).
+\]
+\emph{Value iteration} is simply: start with a guess for $V$, and repeatedly
+apply the right-hand side as an update rule until the values stop changing very
+much.
+
+\subsection{Deterministic transitions}
+
+If transitions are deterministic via a function $\delta(s,a)$ and rewards do
+not depend on $s'$ (so $R(s,a,s') = R(s,a)$), the update simplifies to
+\[
+  V_{k+1}(s)
+  = \max_{a} \Bigl( R(s,a) + \gamma V_k(\delta(s,a)) \Bigr).
+\]
+
+Algorithm sketch:
+
+\begin{itemize}
+  \item Initialize $V_0(s)$ to $0$ or small random values.
+  \item \textbf{Repeat until convergence:}
+    \begin{itemize}
+      \item For each state $s$:
+        \[
+          V_{\text{new}}(s)
+          = \max_{a} \Bigl( R(s,a) + \gamma V_{\text{old}}(\delta(s,a)) \Bigr).
+        \]
+      \item Replace $V_{\text{old}}$ with $V_{\text{new}}$.
+    \end{itemize}
+  \item After convergence, define a greedy policy
+        \[
+          \pi(s) = \arg\max_{a} \Bigl( R(s,a) + \gamma V(s') \Bigr).
+        \]
+\end{itemize}
+
+\begin{eg}
+In a deterministic gridworld, from each state $s$ we look at all possible
+actions $a$, compute the one-step lookahead
+\[
+  R(s,a) + \gamma V_k(\delta(s,a)),
+\]
+and keep the maximum as $V_{k+1}(s)$. Intuitively, $V_k$ is our current guess of
+how good each state is, and value iteration repeatedly refines this guess by
+“peeking one step ahead” using the Bellman optimality equation.
+\end{eg}
+
+\subsection{Stochastic transitions and rewards}
+
+In the general case:
+
+\begin{itemize}
+  \item Next state is random: $p(s' \mid s,a)$.
+  \item Reward can depend on $(s,a,s')$ via $R(s,a,s')$.
+\end{itemize}
+
+The value iteration update becomes
+\[
+  V_{k+1}(s)
+  = \max_{a} \sum_{s'} p(s' \mid s,a)
+      \bigl( R(s,a,s') + \gamma V_k(s') \bigr).
+\]
+
+\begin{eg}
+In the football grid example, from state $4$:
+\[
+  p(s_6 \mid s_4,\rightarrow) = 0.8,\quad
+  p(s_5 \mid s_4,\rightarrow) = 0.2.
+\]
+The value of action $\rightarrow$ at iteration $k$ is
+\[
+  0.8\bigl(R(4,\rightarrow,6) + \gamma V_k(6)\bigr)
+  + 0.2\bigl(R(4,\rightarrow,5) + \gamma V_k(5)\bigr).
+\]
+We compute this for each action at $s_4$ and take the max to get $V_{k+1}(4)$.
+\end{eg}
+
+\subsection{Value Iteration Convergence (Important)}
+
+The following theorems explain why value iteration works and give a practical
+stopping rule. These correspond to the “Value Iteration Convergence” slide.
+
+\begin{theorem}[Bertsekas, 1989]
+If each state $s$ is updated infinitely often, then value iteration converges:
+\[
+  V_k(s) \;\longrightarrow\; V^*(s)
+\]
+for all states $s$.
+\end{theorem}
+
+This says that repeatedly applying the Bellman optimality update is guaranteed
+to reach the true optimal value function $V^*$ (as $k \to \infty$).
+
+\begin{theorem}[Williams \& Baird, 1993]
+Suppose that for some $\varepsilon > 0$ we have
+\[
+  \max_s \bigl| V_{k+1}(s) - V_k(s) \bigr| < \varepsilon.
+\]
+Then the current values are close to optimal:
+\[
+  \max_s \bigl| V_{k+1}(s) - V^*(s) \bigr|
+  < \frac{2 \varepsilon \gamma}{1 - \gamma}.
+\]
+\end{theorem}
+
+This provides a \emph{stopping criterion}: once successive sweeps change $V$
+by at most $\varepsilon$, we know that we are within
+$\frac{2\varepsilon\gamma}{1-\gamma}$ of the optimal value function everywhere.
+
+\begin{theorem}[Bertsekas, 1987]
+Even before $V_k$ has fully converged to $V^*$, the greedy policy
+\[
+  \pi_k(s) = \arg\max_{a} \sum_{s'} p(s' \mid s,a)
+      \bigl( R(s,a,s') + \gamma V_k(s') \bigr)
+\]
+will become optimal in a finite number of iterations.
+\end{theorem}
+
+In practice, this means the \emph{policy} often converges much sooner than the
+values themselves. Even if $V_k$ is still slightly off, the greedy policy with
+respect to $V_k$ can already be the optimal policy.
+
+
+\subsection{Synchronous vs.\ Asynchronous Value Iteration}
+
+So far we described value iteration as repeatedly applying
+\[
+  V_{k+1}(s)
+  = \max_{a} \sum_{s'} p(s' \mid s,a)
+      \bigl( R(s,a,s') + \gamma V_k(s') \bigr).
+\]
+There are two common ways to actually implement this update in code:
+
+\paragraph{Asynchronous value iteration.}
+
+In \emph{asynchronous} value iteration we update $V(s)$ \textbf{in-place} as we
+loop over states. Conceptually:
+
+\begin{itemize}
+  \item Keep a single table $V(s)$.
+  \item While not converged:
+    \begin{itemize}
+      \item For each state $s \in \mathcal{S}$ (in some order):
+      \[
+        V(s) \leftarrow
+        \max_{a} \sum_{s'} p(s' \mid s,a)
+          \bigl( R(s,a,s') + \gamma V(s') \bigr).
+      \]
+      Here, when we update $V(s)$ we may already be using \emph{fresh} values
+      $V(s')$ for states that we updated earlier in the same sweep.
+    \end{itemize}
+\end{itemize}
+
+This is like Gauss–Seidel iteration in numerical analysis: as soon as we have a
+better estimate for some state, we immediately reuse it in subsequent updates.
+This can speed up convergence, and we can even update only a subset of states
+at each step (e.g., states we visit more often).
+
+\paragraph{Synchronous value iteration.}
+
+In \emph{synchronous} value iteration we conceptually keep two copies of the
+value function: the \emph{old} values $V^{(t)}$ and the \emph{new} values
+$V^{(t+1)}$. During an iteration we always use $V^{(t)}$ on the right-hand side
+and write results into $V^{(t+1)}$:
+
+\begin{itemize}
+  \item Initialize $V^{(0)}(s)$.
+  \item For $t = 0,1,2,\dots$ until convergence:
+    \begin{itemize}
+      \item For each state $s \in \mathcal{S}$:
+      \[
+        V^{(t+1)}(s)
+        = \max_{a} \sum_{s'} p(s' \mid s,a)
+            \bigl( R(s,a,s') + \gamma V^{(t)}(s') \bigr).
+      \]
+      \item Replace $V^{(t)}$ by $V^{(t+1)}$ (start the next sweep).
+    \end{itemize}
+\end{itemize}
+
+Here all updates in iteration $t+1$ are based on the same ``stale'' table
+$V^{(t)}$. This is very nice for parallelization: every state can be updated
+independently in the same sweep, since none of the updates read the partially
+updated $V^{(t+1)}$.
+
+\begin{eg}
+Imagine we have three states $s_1,s_2,s_3$.
+
+\begin{itemize}
+  \item In \textbf{asynchronous} value iteration, when we update $V(s_2)$ we may
+        already be using the newly updated $V(s_1)$ from the same sweep, but
+        still using the old $V(s_3)$.
+  \item In \textbf{synchronous} value iteration, when we compute
+        $V^{(t+1)}(s_2)$ we always use $V^{(t)}(s_1)$ and $V^{(t)}(s_3)$, even
+        if $V^{(t+1)}(s_1)$ was computed earlier in the loop.
+\end{itemize}
+
+Both algorithms are applying the same Bellman optimality update, just with
+different bookkeeping.
+\end{eg}
+
+\paragraph{Convergence.}
+
+The convergence theorems for value iteration (Bertsekas, Williams \& Baird)
+apply to both synchronous and asynchronous updates, as long as:
+
+\begin{itemize}
+  \item every state is updated infinitely often, and
+  \item the discount factor satisfies $0 < \gamma < 1$.
+\end{itemize}
+
+Intuitively:
+
+\begin{itemize}
+  \item \textbf{Synchronous} updates are easy to parallelize but reuse only
+        ``older'' information within a sweep.
+  \item \textbf{Asynchronous} updates reuse fresh values immediately and often
+        converge faster in practice, especially if we choose a smart order of
+        states to update.
+\end{itemize}
+
+\section{Model-Free RL and Function Approximation}
+
+\subsection{No Model: Learning from Interaction}
+
+Previously, we assumed a full MDP model:
+\[
+  R(s,a), \qquad p(s' \mid s,a).
+\]
+This let us do \emph{planning} with dynamic programming methods such as value
+iteration.
+
+In many real problems (e.g.\ Atari games, Go, robotics), we \emph{do not} know
+these functions. Instead, the agent simply interacts with the environment:
+
+\medskip
+\centerline{observation $\to$ agent $\to$ action $\to$ environment $\to$ new observation}
+\medskip
+
+This generates a sequence of data
+\[
+  o_1, a_1, r_1,\; o_2, a_2, r_2,\; \dots
+\]
+called a \emph{trajectory}. From these trajectories we must \emph{learn} things
+like $R(s,a)$, $V^\pi(s)$, or a good policy, without ever seeing
+$p(s' \mid s,a)$ explicitly.
+
+\begin{eg}
+In an Atari game:
+\begin{itemize}
+  \item observations $o_t$: raw screen images,
+  \item actions $a_t$: joystick directions and buttons,
+  \item transitions: implemented in the game code (unknown to us),
+  \item reward $r_t$: change in game score.
+\end{itemize}
+The agent never receives the source code; it only sees a stream of
+$(o_t,a_t,r_t)$ while playing and must learn from that.
+\end{eg}
+
+\subsection{Example Environments}
+
+\begin{eg}
+Two typical RL environments:
+\begin{itemize}
+  \item \textbf{Lunar lander (Atari):}
+    \begin{itemize}
+      \item observations: images of the lander and terrain,
+      \item actions: discrete controller commands,
+      \item reward: score (e.g.\ for landing safely).
+    \end{itemize}
+  \item \textbf{Go:}
+    \begin{itemize}
+      \item observations: $19 \times 19$ board with black/white/empty,
+      \item actions: place a stone on a legal intersection,
+      \item reward: $+1$ for win, $-1$ for loss, $0$ for draw or non-terminal.
+    \end{itemize}
+\end{itemize}
+In both cases the transition dynamics are complicated but are treated as a
+black box: we can step the environment forward and observe the result, but we
+do not write down $p(s' \mid s,a)$.
+\end{eg}
+
+\subsection{State vs.\ Observation}
+
+A subtle but important point: the agent usually does \emph{not} see the true
+state $s_t$ directly. It only sees an \emph{observation} $o_t$.
+
+\begin{itemize}
+  \item $s_t$: complete internal state of the game or world
+        (including hidden variables like velocities, timers, etc.).
+  \item $o_t$: what the agent actually sees (e.g.\ a single screen image).
+\end{itemize}
+
+Often $o_t$ contains only partial information about $s_t$.
+
+\begin{eg}
+In a driving game, one frame $o_t$ shows the car and road, but not the car's
+velocity. To estimate speed, the agent may need to combine several observations
+$o_{t-k},\dots,o_t$. This is why we talk about \emph{fully observable} vs.\
+\emph{partially observable} environments.
+\end{eg}
+
+\subsection{Function Approximation: Learned Value Functions}
+
+In tabular problems we could store a separate entry $V^\pi(s)$ for each state.
+In large or continuous problems this is impossible, so we approximate $V^\pi$
+with a parametric function (e.g.\ a neural network).
+
+We write this as
+\[
+  V^\pi_\phi(s),
+\]
+where $\phi$ is a vector of parameters (weights of the network).
+
+\begin{eg}
+For a vision-based agent (stack of past images as input), we might use:
+\begin{itemize}
+  \item several convolutional layers with ReLU and pooling to process images,
+  \item a few fully connected layers,
+  \item a final linear unit outputting a single scalar $V^\pi_\phi(s)$.
+\end{itemize}
+Intuitively, the network learns features (edges, shapes, objects, game
+situations) that help predict how good the current state is under policy $\pi$.
+\end{eg}
+
+\subsection{Learning $V^\pi$ from Trajectories}
+
+To learn $V^\pi_\phi(s)$, we collect data by \emph{following} policy $\pi$ in
+the environment:
+
+\[
+  s_1, a_1, r_1, s_2, a_2, r_2, \dots
+\]
+
+Each trajectory yields many training examples. For example, we can form
+targets using (sampled) returns or bootstrapped estimates:
+\[
+  \text{target}_t \approx r_t + \gamma V^\pi_\phi(s_{t+1}) \quad
+  \text{or} \quad
+  \text{target}_t \approx r_t + \gamma r_{t+1} + \dots
+\]
+
+Then we treat this as a supervised learning problem:
+\[
+  \phi \leftarrow \arg\min_\phi
+  \sum_t \bigl( V^\pi_\phi(s_t) - \text{target}_t \bigr)^2.
+\]
+
+High-level idea:
+
+\begin{itemize}
+  \item Use the environment as a data source (no explicit model).
+  \item Use trajectories $(s_t,a_t,r_t)$ to build training targets.
+  \item Train a neural network $V^\pi_\phi$ so that it predicts those targets.
+\end{itemize}
+
+Later, we can combine this learned value function with policy improvement
+steps, leading to deep RL algorithms such as DQN, actor--critic methods, and
+so on.
+
+\section{Temporal-Difference Learning and Action-Value Functions}
+
+\subsection{Temporal-Difference (TD) Learning}
+
+So far we used Monte Carlo targets based on the full return
+\[
+  G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + \cdots.
+\]
+This requires waiting until the end of an episode to know the target.
+
+\emph{Temporal-difference learning} instead uses a \textbf{bootstrapped}
+one-step target:
+\[
+  \text{target}_t^{\text{TD(0)}} = r_t + \gamma V_\phi(s_{t+1}),
+\]
+and updates the parameters after each step:
+\[
+  \phi \leftarrow \phi
+  - \eta \,\nabla_\phi
+  \bigl( V_\phi(s_t) - \text{target}_t^{\text{TD(0)}} \bigr)^2.
+\]
+
+Intuition:
+\begin{itemize}
+  \item We do not wait for the whole future; we \emph{guess} the rest using
+        the current estimate $V_\phi$.
+  \item The error
+        \[
+          \delta_t
+          = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t)
+        \]
+        is called the \emph{TD error}. We nudge $V_\phi(s_t)$ so that this
+        error moves toward~$0$.
+\end{itemize}
+
+Many deep RL algorithms also keep a \emph{target network}
+$V_{\bar\phi}$ whose parameters are copied from $\phi$ only every so often.
+\begin{itemize}
+  \item Hyperparameter: how often do we copy $\phi \to \bar\phi$
+        (every few steps / batches / trajectories).
+  \item If we update the target after \textbf{every} SGD step, then
+        $V_{\bar\phi}$ and $V_\phi$ are always the same, and we obtain the
+        classical TD(0) update.
+  \item If instead we use full returns $G_t$ as targets, this corresponds to
+        the Monte Carlo / supervised method often denoted TD(1).
+\end{itemize}
+There is in fact a whole family TD($\lambda$), $\lambda \in [0,1]$, that
+interpolates smoothly between TD(0) and TD(1).
+
+\subsection{State Values vs.\ Action Values}
+
+\begin{definition}
+  For a fixed policy $\pi$, the \emph{state-value function} is
+  \[
+    V^\pi(s)
+    = \mathbb{E}_\pi \bigl[ r_1 + \gamma r_2 + \gamma^2 r_3 + \cdots
+      \,\bigm|\, s_1 = s \bigr].
+  \]
+  It tells us how good it is to \emph{be} in state $s$ if we follow $\pi$
+  afterwards.
+\end{definition}
+
+Sometimes we want to know not just ``is this state good?'', but
+``is this \emph{action} good in this state?''
+
+\begin{definition}
+  The \emph{action-value function} (or $Q$-function) of policy $\pi$ is
+  \[
+    Q^\pi(s,a)
+    = \mathbb{E}_\pi \bigl[ r_1 + \gamma r_2 + \gamma^2 r_3 + \cdots
+      \,\bigm|\, s_1 = s,\; a_1 = a \bigr].
+  \]
+  It is the expected return if we start in state $s$, take action $a$ once,
+  and then follow policy $\pi$ afterwards.
+\end{definition}
+
+Relationship between them:
+\[
+  V^\pi(s) = \sum_{a} \pi(a \mid s)\,Q^\pi(s,a).
+\]
+If $\pi$ is deterministic, $\pi(a\mid s)$ is $1$ for a single action and $0$
+for others, so $V^\pi(s)$ is simply $Q^\pi(s,\pi(s))$.
+
+\subsection{Value Function Example}
+
+\begin{eg}[State-value function in a tiny MDP]
+Consider a line of $5$ states with rewards when \emph{leaving} each state:
+\[
+  r(1) = -1,\quad
+  r(2) = -1,\quad
+  r(3) = -10,\quad
+  r(4) = -1,\quad
+  r(5) = 0,
+\]
+and suppose the policy $\pi$ \emph{always moves right}. Assume $\gamma = 1$
+for simplicity and that state~5 is terminal.
+
+Then the returns from each starting state are:
+\begin{align*}
+  V^\pi(5) &= 0 &&\text{(already at the cake, no more cost)},\\
+  V^\pi(4) &= -1 + V^\pi(5) = -1,\\
+  V^\pi(3) &= -10 + V^\pi(4) = -11,\\
+  V^\pi(2) &= -1 + V^\pi(3) = -12,\\
+  V^\pi(1) &= -1 + V^\pi(2) = -13.
+\end{align*}
+This matches the table $V^\pi(1)=-13,\dots,V^\pi(5)=0$ in the slide.
+\end{eg}
+
+\subsection{$Q$-Function Example}
+
+\begin{eg}[Action-value function for the same MDP]
+In the same $5$-state world, the policy $\pi$ still always moves right, but
+we now consider both possible actions in each state: move \emph{left} ($\ell$)
+or \emph{right} ($r$).
+
+\begin{itemize}
+  \item For the action that agrees with the policy (move right), we have
+        \[
+          Q^\pi(s,r) = V^\pi(s)
+        \]
+        because after taking $r$ we simply continue following $\pi$.
+  \item For the opposite action (move left), we get an extra step of cost
+        before rejoining the ``always right'' behavior. For example:
+        \begin{align*}
+          Q^\pi(2,\ell)
+            &= r(2) + V^\pi(1)
+             = -1 + (-13) = -14,\\
+          Q^\pi(3,\ell)
+            &= r(3) + V^\pi(2)
+             = -10 + (-12) = -22.
+        \end{align*}
+\end{itemize}
+
+Filling out all states and both actions gives a $Q^\pi$ table like in the
+slide: each cell contains two numbers, $Q^\pi(s,\ell)$ and $Q^\pi(s,r)$.
+
+Intuitively:
+\begin{itemize}
+  \item $V^\pi(s)$ answers ``how good is it to stand here if I keep following
+        $\pi$?''
+  \item $Q^\pi(s,a)$ answers ``how good is it to take this particular action
+        now, then follow $\pi$ afterwards?''
+\end{itemize}
+\end{eg}
+
+\subsection{Temporal-Difference (TD) Learning}
+
+Up to now, we have mostly talked about two extremes:
+
+\begin{itemize}
+  \item \textbf{Monte Carlo (MC) style:} wait until the end of a trajectory, compute the full discounted return, and then update.
+  \item \textbf{Dynamic Programming (DP) style:} assume we know the model \(p(s' \mid s,a)\) and \(R(s,a)\), and update using the Bellman equations.
+\end{itemize}
+
+\emph{Temporal-difference (TD) learning} lives in between these two:
+we interact with the environment \emph{without} knowing its model, but we
+do \emph{not} wait until the end of the episode to update. Instead, we
+bootstrap from our current value estimates.
+
+\begin{definition}[TD(0) update]
+Given a state \(s_t\), next state \(s_{t+1}\), reward \(r_t\), and current
+value function \(V\), the TD(0) update with step size \(\alpha\) is
+\[
+  V(s_t) \leftarrow V(s_t)
+  + \alpha \Bigl(
+    r_t + \gamma V(s_{t+1}) - V(s_t)
+  \Bigr).
+\]
+The quantity
+\[
+  \delta_t \;=\; r_t + \gamma V(s_{t+1}) - V(s_t)
+\]
+is called the \emph{TD error}.
+\end{definition}
+
+Intuitively, TD(0) says: “my old guess for how good \(s_t\) is,
+\(V(s_t)\), should move a little bit toward a \emph{one-step better guess}:
+immediate reward \(r_t\) plus discounted value of the next state.”
+
+There is a whole family of TD methods TD\((\lambda)\), \(\lambda \in [0,1]\),
+that interpolate between:
+\begin{itemize}
+  \item \(\lambda = 1\): Monte Carlo style (use long returns, low bias, high variance),
+  \item \(\lambda = 0\): TD(0) (use short returns, more bias, lower variance).
+\end{itemize}
+
+
+\subsection{State Values vs.\ Action Values}
+
+So far, we have used value functions of states.
+
+\begin{definition}[State-value function]
+Given a policy \(\pi\), the \emph{state-value function} is
+\[
+  V^\pi(s) \;=\;
+  \mathbb{E}_\pi\!\left[
+    r_1 + \gamma r_2 + \gamma^2 r_3 + \cdots
+    \,\middle|\, s_1 = s
+  \right].
+\]
+It tells us how good it is to \emph{start in state \(s\)} and then
+follow policy \(\pi\).
+\end{definition}
+
+Sometimes we want to know which \emph{action} is good, not just which
+state.
+
+\begin{definition}[Action-value function]
+Given a policy \(\pi\), the \emph{action-value function} (or \(Q\)-function) is
+\[
+  Q^\pi(s,a) \;=\;
+  \mathbb{E}_\pi\!\left[
+    r_1 + \gamma r_2 + \gamma^2 r_3 + \cdots
+    \,\middle|\,
+    s_1 = s,\, a_1 = a
+  \right].
+\]
+It tells us how good it is to \emph{take action \(a\) in state \(s\)} and
+then follow \(\pi\) afterwards.
+\end{definition}
+
+In short:
+\[
+  V^\pi(s)
+  \quad\text{asks}\quad
+  \text{``How good is this state?''}
+\]
+\[
+  Q^\pi(s,a)
+  \quad\text{asks}\quad
+  \text{``How good is this state if I take this action?''}
+\]
+
+
+\begin{eg}[Toy value and \(Q\)-function examples]
+Consider the one-dimensional world from the slides:
+
+\begin{itemize}
+  \item States \(1,2,3,4,5\) in a line.
+  \item The agent starts somewhere on the line.
+  \item Moving right costs \(-1\) until the agent reaches the cake at state \(5\)
+        (reward \(0\) there), and stepping on the banana at state \(3\)
+        gives a large negative reward, e.g.\ \(-10\).
+  \item The policy \(\pi\): \emph{always move right}.
+\end{itemize}
+
+The table of \(V^\pi(s)\) in the slides encodes:
+\begin{align*}
+  V^\pi(5) &= 0 \quad\text{(already at cake)},\\
+  V^\pi(4) &= -1 \quad\text{(one step of cost \(-1\) to reach cake)},\\
+  V^\pi(3) &= -11 \quad\text{(hit banana \(-10\) and then \(-1\)),}
+\end{align*}
+and similarly for states \(1\) and \(2\).
+
+The \(Q^\pi(s,a)\) table adds another dimension: for each state, we
+consider both \emph{left} and \emph{right} moves. For example:
+
+\begin{itemize}
+  \item \(Q^\pi(4,\text{right}) = -1\): take one step right, get cost \(-1\),
+        end at the cake.
+  \item \(Q^\pi(4,\text{left}) = -12\): step left to 3, get \(-10\), and then
+        still have to pay more cost to escape the banana.
+\end{itemize}
+
+You can literally read off “how good is this choice right now?” from
+the \(Q\) table.
+\end{eg}
+
+
+\subsection{Learning \(Q^\pi\) (SARSA and TD)}
+
+We can learn \(Q^\pi\) with almost the same ideas we used for \(V^\pi\).
+
+\paragraph{Supervised-view idea.}
+Treat each \((s_t,a_t)\) pair as an input, and the (discounted) sum of
+future rewards as a target. Then train a regressor
+\(\hat Q(s,a) \approx Q^\pi(s,a)\) by minimizing squared error.
+This is the MC-style view.
+
+\paragraph{TD-view idea (SARSA).}
+We can also use a TD update that bootstraps from the next
+state--action pair.
+
+\begin{definition}[SARSA(0) update]
+On a transition
+\((s_t,a_t,r_t,s_{t+1},a_{t+1})\) under policy \(\pi\), the SARSA(0) update
+for a tabular \(Q\)-function is
+\[
+  Q(s_t,a_t) \leftarrow Q(s_t,a_t)
+  + \alpha \Bigl(
+    r_t + \gamma Q(s_{t+1},a_{t+1}) - Q(s_t,a_t)
+  \Bigr).
+\]
+\end{definition}
+
+The name SARSA comes from the sequence of variables:
+\[
+  \underbrace{s_t}_{\text{S}}
+  \quad
+  \underbrace{a_t}_{\text{A}}
+  \quad
+  \underbrace{r_t}_{\text{R}}
+  \quad
+  \underbrace{s_{t+1}}_{\text{S}}
+  \quad
+  \underbrace{a_{t+1}}_{\text{A}}.
+\]
+
+Just like TD(0) for \(V^\pi\), this is a \emph{one-step lookahead} that nudges
+\(Q(s_t,a_t)\) toward a better guess:
+\[
+  r_t + \gamma Q(s_{t+1},a_{t+1}).
+\]
+
+
+\subsection{Policy Improvement and the Policy Gradient Idea}
+
+So far, we have assumed a fixed policy \(\pi\) and tried to evaluate it.
+To actually solve RL, we need to \emph{improve} the policy.
+
+In the tabular setting, policy improvement is simple:
+\[
+  \pi^{\mathrm{greedy}}(s)
+  \;=\;
+  \arg\max_a Q^\pi(s,a).
+\]
+But with function approximation and noisy estimates of \(Q^\pi\), jumping
+all the way to the greedy policy can be too aggressive. Instead, we
+often take small steps toward better policies.
+
+\medskip
+
+Now suppose our policy is parameterized by a vector \(\theta \in \mathbb{R}^d\),
+written \(\pi_\theta(a\mid s)\). We define an \emph{objective}
+\[
+  J(\theta) \;=\; \mathbb{E}_{\pi_\theta}\!\left[
+    r_1 + r_2 + \cdots + r_T
+  \right],
+\]
+and want to \emph{maximize} \(J(\theta)\).
+
+\begin{definition}[Policy gradient method]
+We iteratively update the parameters by
+\[
+  \theta^{m+1} \leftarrow
+  \theta^m + \eta\, g^m,
+\]
+where \(g^m\) is a stochastic estimate of the gradient
+\(\nabla_\theta J(\theta)\) evaluated at \(\theta^m\), and \(\eta > 0\) is a
+learning rate.
+\end{definition}
+
+The big question is: how do we get a good estimator \(g^m\) of the
+gradient, using only trajectories sampled from the environment?
+
+
+\begin{theorem}[Policy gradient theorem]
+Let \(\tau^m = (s^m_1,a^m_1,r^m_1,\dots,s^m_T,a^m_T,r^m_T)\) be a trajectory
+generated by \(\pi_\theta\). For each time step \(t\), define:
+\begin{align*}
+  Q_t^m &=
+    \sum_{i=t}^T r_i^m
+    &&\text{(empirical total reward from step \(t\)),}\\
+  u_t^m &=
+    \nabla_\theta \ln \pi_\theta(a_t^m \mid s_t^m)
+    &&\text{(``score'' of the chosen action).}
+\end{align*}
+Then the random vector
+\[
+  g^m = \sum_{t=1}^T Q_t^m\, u_t^m
+\]
+is an \emph{unbiased} estimator of the policy gradient
+\(\nabla_\theta J(\theta)\).
+\end{theorem}
+
+Intuition: whenever a particular action at time \(t\) leads to a large
+future reward, we increase the log-probability of that action in that
+state; if it leads to low reward, we decrease it.
+
+
+\subsection{REINFORCE}
+
+If we take the policy gradient theorem literally and plug \(g^m\) into
+the policy gradient update, we obtain the classic \emph{REINFORCE}
+algorithm.
+
+\begin{eg}[REINFORCE loop]
+\begin{enumerate}
+  \item Initialize policy parameters \(\theta\).
+  \item Repeat:
+    \begin{enumerate}
+      \item Sample one or more trajectories using the current policy
+            \(\pi_\theta\).
+      \item For each trajectory, compute \(Q_t^m\) and \(u_t^m\) as above,
+            and form \(g^m = \sum_t Q_t^m u_t^m\).
+      \item Update the policy:
+      \[
+        \theta \leftarrow \theta + \eta\, g^m.
+      \]
+    \end{enumerate}
+\end{enumerate}
+\end{eg}
+
+REINFORCE is conceptually simple: “\emph{do more of what worked well}”
+(weighted by total future reward), and “\emph{do less of what worked
+poorly}”. In practice, modern variants add baselines and other tricks
+to reduce variance, but the core idea is still this policy-gradient
+update.
